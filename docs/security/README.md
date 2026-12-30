@@ -20,4 +20,15 @@
 
 권한 시험에는 서로 다른 두 팀을 준비한다. 한 팀이 다른 팀의 파일명이나 샘플 행을 볼 수 없는지, 만료된 링크와 고정 버전 조회에서도 동일한지 점검한다.
 
+<a name="wiki-transfer-auth"></a>
+
+## 전송 권한과 서명 범위
+
+- 세션 조회, 서명 발급·갱신, 결과 등록, 재개, 완료, 취소 시 주체와 워크스페이스, 대상 권한을 다시 확인한다. 권한이 회수된 경우 신규 발급과 멀티파트 완료를 차단하고 잔여 파트는 서버의 정리 절차에 맡긴다.
+- 대상 연결, 버킷, 키, 업로드 ID와 파트 번호는 서버의 세션에서 결정한다. 클라이언트에는 필요한 요청의 단기 서명만 제공한다. 크기와 파트 수를 사전 검증하고 완료 전 실제 파트 크기와 총량을 대조한다.
+- 서명 URL은 만료 전 재사용될 수 있다. 응답 캐시, 로그, 오류 메시지, 분석 이벤트와 영속 체크포인트에 남기지 않는다. 범위 제한이 필요하면 해당 헤더도 서명하고 저장소의 적용 여부를 검증한다.
+- 브라우저 연결은 허용된 출처와 필요한 메서드·헤더로 CORS를 제한한다. 파트 응답의 `ETag`, 범위 응답의 `Content-Range` 등 클라이언트가 검증할 헤더를 노출한다. 브라우저가 접근하는 엔드포인트를 기준으로 서명하고 운영 전송에는 TLS를 사용한다.
+
+[전송 경로](../architecture/transfers.md#wiki-transfer-path) · [CORS 구성](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ManageCorsUsing.html)
+
 [설계 위키](../README.md) · [AWS 서명 URL](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)

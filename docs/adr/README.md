@@ -5,5 +5,6 @@
 | 번호 | 상태 | 주제 |
 | --- | --- | --- |
 | [0001](0001-object-keys-and-local-paths.md) | 제안 | 원본 객체 키와 로컬 경로의 분리 |
+| [0002](0002-direct-object-transfers.md) | 제안 | 전송 제어와 객체 데이터 경로 분리 |
 
 [설계 위키](../README.md)
