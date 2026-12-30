@@ -1,28 +1,35 @@
 # 기술 설계 위키
 
-각 질문의 기준은 아래 연결된 문서 한 곳에서 관리한다. 현재 문서는 설계 목표를 설명한다. 구현과 지원 여부는 검증한 뒤 릴리스별로 표시한다.
+S3 Workspace의 설계 원칙과 구성 요소별 책임을 정의한다. 각 주제의 동작 기준은 해당 문서에서 관리하고, 주요 결정의 배경과 대안은 아키텍처 결정 기록에 남긴다.
 
-| 질문 | 설계 기준 |
-| --- | --- |
-| 어떤 사용자의 어떤 문제를 해결하는가? | [1. 제품 정체성](vision/PLATFORM_IDENTITY.md) |
-| 첫 기능의 완료 조건은 무엇인가? | [1.1 읽기 전용 탐색](vision/PLATFORM_IDENTITY.md#wiki-first-slice) |
-| 웹과 S3 도구의 접근 경로는 어떻게 다른가? | [2. 저장과 접근 구조](architecture/README.md#wiki-access) |
-| 객체와 데이터셋 버전을 어떻게 식별하는가? | [2.1 고정 참조](architecture/README.md#wiki-objects) |
-| 쓰기 충돌과 취소는 어떻게 처리하는가? | [2.2 파일 변경](architecture/README.md#wiki-crud) |
-| 구현 코드는 어디에 두는가? | [2.3 프로젝트 구성](architecture/README.md#wiki-layout) |
-| 어떤 환경에서 어느 기능을 보장하는가? | [3. 호환성 및 실행 환경](compatibility/README.md#wiki-platforms) |
-| 한글과 파일명 충돌은 어떻게 처리하는가? | [3.1 파일 입출력](compatibility/README.md#wiki-files) |
-| 엔진별 지원 기능을 어떻게 구분하는가? | [3.2 S3 호환성](compatibility/README.md#wiki-s3) |
-| 서버 배포와 복구를 어떻게 검증하는가? | [4. 배포와 복구](deployment/README.md) |
-| 웹과 외부 클라이언트 권한은 어디에서 판정하는가? | [5. 권한과 공유](security/README.md) |
-| 어떤 변경에 어떤 검사가 필요한가? | [6. 개발 및 검증](development/README.md) |
-| 왜 이 구조를 선택했는가? | [7. 아키텍처 결정 기록](adr/README.md) |
+## 목차
 
-사용자가 보는 동작과 예외는 주제별 문서에 둔다. 구현 필드와 기본값은 코드 및 자동 생성 명세에서 확인한다. 절 제목이 바뀌어도 참조 중인 명시적 앵커는 유지한다.
+- [1. 프로젝트 정체성](vision/PLATFORM_IDENTITY.md)
+  - [1.1 설계 배경](vision/PLATFORM_IDENTITY.md#wiki-background)
+  - [1.2 핵심 목표](vision/PLATFORM_IDENTITY.md#wiki-objectives)
+  - [1.3 설계 원칙](vision/PLATFORM_IDENTITY.md#wiki-principles)
+    - [1.3.1 읽기 전용 접근](vision/PLATFORM_IDENTITY.md#wiki-read-only)
+    - [1.3.2 기능 확장](vision/PLATFORM_IDENTITY.md#wiki-extensibility)
+- [2. 저장과 접근 구조](architecture/README.md)
+  - [2.1 웹과 S3 클라이언트의 접근 경로](architecture/README.md#wiki-access)
+  - [2.2 객체 식별과 버전 참조](architecture/README.md#wiki-objects)
+  - [2.3 파일 작업과 예외 처리](architecture/README.md#wiki-crud)
+  - [2.4 프로젝트 구성](architecture/README.md#wiki-layout)
+- [3. 호환성 및 실행 환경](compatibility/README.md)
+  - [3.1 운영체제와 CPU 아키텍처](compatibility/README.md#wiki-platforms)
+  - [3.2 파일 입출력](compatibility/README.md#wiki-files)
+  - [3.3 S3 기능별 호환성](compatibility/README.md#wiki-s3)
+- [4. 배포와 복구](deployment/README.md)
+  - [4.1 배포 검증](deployment/README.md#wiki-deployment)
+  - [4.2 복원 리허설](deployment/README.md#wiki-recovery)
+- [5. 권한과 공유](security/README.md)
+  - [5.1 접근 경로별 권한](security/README.md#wiki-permissions)
+  - [5.2 권한 검증](security/README.md#wiki-authorization-tests)
+- [6. 개발 및 검증 기준](development/README.md)
+  - [6.1 개발 시작하기](development/README.md#wiki-start)
+  - [6.2 변경 범위별 검증](development/README.md#wiki-testing)
+  - [6.3 출시 판단](development/README.md#wiki-release)
+- [7. 아키텍처 결정 기록](adr/README.md)
+  - [ADR-0001 · 원본 객체 키와 로컬 경로의 분리](adr/0001-object-keys-and-local-paths.md)
 
-## 설계 체계 참고 자료
-
-- [MCP Server Platform](https://github.com/so9093-K/mcp-server-platform/tree/main/docs)의 설계 위키와 결정 기록
-- [SOS Machine Learning Platform](https://github.com/so9093-K/sos-machine-learning-platform/blob/main/AGENTS.md)의 협업 지침과 검증 책임
-
-[프로젝트 홈](../README.md) · [작업 지침](../AGENTS.md)
+[프로젝트 홈](../README.md) · [에이전트 협업 지침](../AGENTS.md)
