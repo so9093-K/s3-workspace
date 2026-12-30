@@ -32,4 +32,4 @@ S3 Workspace의 설계 원칙과 구성 요소별 책임을 정의한다. 각 �
 - [7. 아키텍처 결정 기록](adr/README.md)
   - [ADR-0001 · 원본 객체 키와 로컬 경로의 분리](adr/0001-object-keys-and-local-paths.md)
 
-[프로젝트 홈](../README.md) · [에이전트 협업 지침](../AGENTS.md)
+[프로젝트 홈](../README.md)
