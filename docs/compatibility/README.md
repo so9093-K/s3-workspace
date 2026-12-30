@@ -46,4 +46,21 @@
 
 엔진 버전과 연결 권한에 따라 지원, 미지원, 권한 부족, 미검증을 구분한다. 기능이 미지원이거나 확인되지 않은 경우 영향을 받는 쓰기 기능을 제한하고 이유를 표시한다. HTTP 성공 코드와 함께 실제 저장된 내용과 실패 조건을 확인한다.
 
+<a name="wiki-rustfs"></a>
+
+## RustFS와 연결별 검증 기준
+
+자체 설치 검증의 기준 버전은 [RustFS 1.1.0](https://github.com/rustfs/rustfs/releases/tag/1.1.0)이다. 버전과 배포 구성을 고정하고, 버전 변경 시 동일한 검증을 반복한다. 다른 엔진의 지원 여부도 같은 기능 단위로 판정한다.
+
+| 검증 대상 | 확인 항목 | 지원 조건을 충족하지 못할 때 |
+| --- | --- | --- |
+| 멀티파트 | 생성, 서명된 파트 전송, 페이지 분할 목록, 완료, 취소, 재시작 후 조회 | 확인하지 못한 구간은 재개하지 않는다. 목록 조회 오류를 파트 소실로 해석하지 않는다. |
+| 조건부 완료 | 신규 생성과 기존 객체 교체 각각에 대해 다른 클라이언트의 쓰기와 경합 | 해당 생성 또는 교체를 제한한다. |
+| 범위 읽기 | 버전 지정 또는 ETag 조건, 정확한 구간 응답, 대상 변경 시 거부 | 전체 다운로드만 허용한다. |
+| 브라우저 직접 전송 | 배포된 웹 출처와 실제 저장소 주소를 사용해 서명, CORS, 응답 헤더 노출 확인 | 웹과 네이티브 클라이언트의 지원 여부를 별도로 표시한다. |
+
+분할 시험의 시작값은 파트당 64 MiB, 파일당 동시 전송 4개다. 운영 기본값과 지원 상한은 엔진 한도, 클라이언트 메모리와 실제 전송 결과로 결정한다. 최대 파트 수가 10,000개인 연결에서 1 TiB 파일은 최소 105 MiB 단위가 필요하다(MiB 단위 올림). 고정 64 MiB로는 16,384개가 되어 한도를 넘는다.
+
+[공식 호환성 표](https://docs.rustfs.com/en/reference/s3-compatibility)의 파트 목록·조회 예외에 대한 검증 범위와 [전송 복구 시험](../development/README.md#wiki-transfer-tests)을 구분한다.
+
 [설계 위키](../README.md) · [S3 키](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-keys.html) · [Windows 파일명](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) · [APFS 형식](https://support.apple.com/guide/disk-utility/file-system-formats-dsku19ed921c/mac)
