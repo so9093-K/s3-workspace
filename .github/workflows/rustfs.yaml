@@ -1,0 +1,35 @@
+name: RustFS
+
+on:
+  pull_request:
+    paths:
+      - compose.yaml
+      - integration_tests/**
+      - .github/workflows/rustfs.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  restart:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 검증 도구 설치
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 -m venv tools
+          tools/bin/python -m pip install uv==0.13.15
+          curl -fsSL --retry 3 -o rc.tar.gz 'https://github.com/rustfs/cli/releases/download/v0.1.40/rustfs-cli-linux-amd64-v0.1.40.tar.gz'
+          echo '3cf9eb5216626f9600a51daecadb068af311adf466efcf95eb115b1bf0c78e85  rc.tar.gz' | sha256sum -c -
+          tar -xzf rc.tar.gz -C tools/bin rc
+          echo "$PWD/tools/bin" >> "$GITHUB_PATH"
+      - name: 로컬 설정과 기동 예외 검증
+        working-directory: integration_tests
+        run: uv run --locked python -m unittest
+      - name: 읽기 권한 및 재시작 검증
+        working-directory: integration_tests
+        run: uv run --locked rustfs.py test

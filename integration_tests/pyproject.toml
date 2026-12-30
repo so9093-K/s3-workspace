@@ -1,0 +1,8 @@
+[project]
+name = "s3-workspace-integration-tests"
+version = "0.0.0"
+requires-python = ">=3.11"
+dependencies = [
+    "boto3==1.45.10",
+    "filelock==4.7.0",
+]
