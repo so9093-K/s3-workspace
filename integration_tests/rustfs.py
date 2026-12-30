@@ -11,9 +11,10 @@ from configparser import ConfigParser
 from configparser import Error as ConfigError
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkstemp
 
 from botocore.exceptions import BotoCoreError, ClientError
+from filelock import FileLock, Timeout
 
 from storage import Credentials, bootstrap, verify_denials, verify_read, wait_ready
 
@@ -47,6 +48,18 @@ def compose(project: str, port: int, admin: Credentials, *args: str) -> None:
     )
 
 
+def _write_secret(path: Path, contents: str) -> None:
+    """초기화 잠금 안에서만 호출한다. 쓰기가 끝난 파일만 최종 경로에 공개한다."""
+    fd, name = mkstemp(dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(contents)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def prepare(local: Path) -> None:
     """초기화 도중 중단된 경우 이전 프로젝트와 계정을 그대로 사용한다."""
     if (local / "ready").exists():
@@ -57,29 +70,52 @@ def prepare(local: Path) -> None:
         if any(local.iterdir()):
             raise RuntimeError("기존 저장소의 관리자 설정 복구 필요")
         admin = new_keys()
-        with (local / "admin.json").open("x", encoding="utf-8") as file:
-            json.dump(
+        _write_secret(
+            local / "admin.json",
+            json.dumps(
                 {
                     "project": f"s3w-dev-{secrets.token_hex(6)}",
                     "access": admin.access,
                     "secret": admin.secret,
-                },
-                file,
-            )
+                }
+            ),
+        )
     if not (local / "credentials").exists():
         reader = new_keys()
-        with (local / "credentials").open("x", encoding="utf-8") as file:
-            file.write(
-                f"[workspace-reader]\naws_access_key_id = {reader.access}\n"
-                f"aws_secret_access_key = {reader.secret}\n"
-            )
+        _write_secret(
+            local / "credentials",
+            f"[workspace-reader]\naws_access_key_id = {reader.access}\n"
+            f"aws_secret_access_key = {reader.secret}\n",
+        )
 
 
 def development(command: str, port: int, native: bool) -> None:
     """초기화 시에만 예제와 정책을 설정한다. 재기동 시 기존 객체를 읽어 확인한다."""
     local = LOCAL / ("rustfs-native" if native else "rustfs")
+    if LOCAL.is_symlink():
+        raise RuntimeError("로컬 설정 경로에 심볼릭 링크 사용 불가")
+    LOCAL.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        with FileLock(local.with_suffix(".lock"), timeout=0):
+            _run_local(local, command, port, native)
+    except Timeout:
+        raise RuntimeError("같은 저장소를 사용하는 프로세스가 이미 실행 중") from None
+
+
+def _run_local(local: Path, command: str, port: int, native: bool) -> None:
+    for path in (local, local / "admin.json", local / "credentials"):
+        if path.is_symlink():
+            raise RuntimeError("로컬 설정 경로에 심볼릭 링크 사용 불가")
+        if os.name == "posix" and path.exists():
+            path.chmod(0o700 if path == local else 0o600)
     if native:
         check_version("rustfs", "1.1.0")
+        if (
+            command == "up"
+            and (local / "ready").exists()
+            and not (local / "data").is_dir()
+        ):
+            raise RuntimeError("기존 데이터 디렉터리 복구 필요")
     if command == "init":
         prepare(local)
     elif command == "up" and not (local / "ready").exists():
@@ -94,10 +130,12 @@ def development(command: str, port: int, native: bool) -> None:
     profiles.read(local / "credentials", encoding="utf-8")
     profile = profiles["workspace-reader"]
     reader = Credentials(profile["aws_access_key_id"], profile["aws_secret_access_key"])
+    if reader.access == admin.access:
+        raise RuntimeError("관리자 키를 읽기 계정으로 사용할 수 없음")
     if not native:
         compose(config["project"], port, admin, "up", "-d")
     with native_server(local, port, admin) if native else nullcontext() as process:
-        wait_ready(port, admin)
+        wait_ready(port, admin, process)
         if command == "init":
             bootstrap(port, admin, reader)
         verify_read(port, reader)
@@ -115,6 +153,14 @@ def development(command: str, port: int, native: bool) -> None:
 def native_server(
     home: Path, port: int, admin: Credentials
 ) -> Iterator[subprocess.Popen]:
+    # 이미 실행 중인 서버의 응답을 새 프로세스의 준비 신호로 오인하지 않는다.
+    with socket.socket() as sock:
+        if os.name == "posix":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            raise RuntimeError(f"로컬 포트 {port} 사용 불가") from None
     data = home / "data"
     data.mkdir(exist_ok=True)
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT") if k in os.environ}
@@ -170,8 +216,8 @@ def test_restart(native: bool) -> None:
                     if native
                     else compose_server(project, port, admin)
                 )
-                with server:
-                    wait_ready(port, admin)
+                with server as process:
+                    wait_ready(port, admin, process)
                     if first:
                         bootstrap(port, admin, reader)
                     verify_denials(port, reader)

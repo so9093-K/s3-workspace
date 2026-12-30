@@ -27,6 +27,9 @@ jobs:
           echo '3cf9eb5216626f9600a51daecadb068af311adf466efcf95eb115b1bf0c78e85  rc.tar.gz' | sha256sum -c -
           tar -xzf rc.tar.gz -C tools/bin rc
           echo "$PWD/tools/bin" >> "$GITHUB_PATH"
+      - name: 로컬 설정과 기동 예외 검증
+        working-directory: integration_tests
+        run: uv run --locked python -m unittest
       - name: 읽기 권한 및 재시작 검증
         working-directory: integration_tests
         run: uv run --locked rustfs.py test

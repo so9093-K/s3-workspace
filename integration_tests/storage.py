@@ -6,12 +6,14 @@ import time
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
+from subprocess import Popen
 from tempfile import TemporaryDirectory
 
 import boto3
 from botocore.client import BaseClient
 from botocore.config import Config
 from botocore.exceptions import ClientError, ConnectionError, HTTPClientError
+from botocore.session import Session
 
 BUCKET = "workspace-dev"
 SAMPLES = {
@@ -35,7 +37,12 @@ class Credentials:
 
 def client(port: int, keys: Credentials) -> BaseClient:
     """환경의 기본 AWS 계정과 프록시를 사용하지 않는 로컬 전용 클라이언트."""
-    return boto3.client(
+    session = Session()
+    config = session.get_component("config_store")
+    config.set_config_variable("profile", None)
+    config.set_config_variable("config_file", os.devnull)
+    config.set_config_variable("credentials_file", os.devnull)
+    return boto3.Session(botocore_session=session).client(
         "s3",
         endpoint_url=f"http://127.0.0.1:{port}",
         region_name="us-east-1",
@@ -52,11 +59,13 @@ def client(port: int, keys: Credentials) -> BaseClient:
     )
 
 
-def wait_ready(port: int, admin: Credentials) -> None:
+def wait_ready(port: int, admin: Credentials, process: Popen | None = None) -> None:
     """익명 상태 확인 대신 인증된 목록 조회까지 대기한다."""
     deadline = time.monotonic() + 60
     with closing(client(port, admin)) as s3:
         while time.monotonic() < deadline:
+            if process is not None and process.poll() is not None:
+                raise RuntimeError("준비 확인 전에 RustFS 프로세스 종료")
             try:
                 s3.list_buckets()
                 return
