@@ -1,0 +1,23 @@
+{
+  "workspaces": [
+    {
+      "id": "local",
+      "name": "Local",
+      "bucket": "workspace-dev",
+      "rootPrefix": "files/",
+      "endpoint": "http://127.0.0.1:9000",
+      "region": "us-east-1",
+      "pathStyle": true,
+      "credentialsFile": "../.local/rustfs/credentials",
+      "profile": "workspace-reader",
+      "versions": false
+    }
+  ],
+  "users": [
+    {
+      "id": "developer",
+      "tokenEnv": "WORKSPACE_TOKEN",
+      "grants": {"local": ["list", "stat"]}
+    }
+  ]
+}

@@ -65,4 +65,14 @@ uv run --locked rustfs.py test
 2. 전체 버킷 목록, 접두사 없는 목록, 다른 접두사의 목록과 읽기, 객체 교체 및 삭제가 각각 `403 AccessDenied`인지 검사한다.
 3. 같은 볼륨으로 재기동한 뒤 초기화 없이 두 검사를 반복한다.
 
+## 제품 API 통합 시험
+
+[Go 도구 체인](../server/go.mod)이 필요한 선택 시험이다. 기존 재시작 시험에 이어 임시 서버와 별도 버전 관리 버킷을 만든다. 읽기 전용 사용자로 목록·상세 응답을 Boto3 및 OpenAPI와 대조하고, 접근 범위, 커서 재사용과 이전 버전 삭제 후의 조회 결과를 확인한다. 시험용 버킷은 개발 계정과 분리한다.
+
+```sh
+uv run --locked --group api rustfs.py test --api
+```
+
+직접 실행 환경에서는 `--native`를 추가한다.
+
 [개발 및 검증 기준](../docs/development/README.md) · [접근 경로별 권한](../docs/security/README.md#wiki-permissions)

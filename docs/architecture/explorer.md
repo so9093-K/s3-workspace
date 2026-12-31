@@ -1,6 +1,6 @@
 # 워크스페이스와 파일 탐색
 
-설계 상태는 제안이다. [OpenAPI 초안](../../api/openapi.yaml)은 워크스페이스 선택, 한 단계 목록과 객체 상세 조회를 정의한다. 본문 전송과 쓰기는 [전송 계약](transfers.md)과 [파일 변경 규칙](README.md#wiki-crud)을 따른다.
+목록과 상세 조회는 [로컬 서버](../../server/README.md)에서 제공한다. 웹 탐색기 동작은 설계 단계다. [OpenAPI 초안](../../api/openapi.yaml)은 워크스페이스 선택, 한 단계 목록과 객체 상세 조회를 정의한다. 본문 전송과 쓰기는 [전송 계약](transfers.md)과 [파일 변경 규칙](README.md#wiki-crud)을 따른다.
 
 <a name="wiki-workspace-scope"></a>
 
