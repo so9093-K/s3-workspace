@@ -1,6 +1,6 @@
 # 웹 탐색기와 TypeScript SDK
 
-[웹 탐색기](../../web/README.md)와 [TypeScript SDK](../../sdk/typescript/README.md)의 조회 기준이다. [워크스페이스와 파일 탐색](explorer.md)의 조회 계약을 웹과 TypeScript 클라이언트에 적용한다. 현재 범위는 워크스페이스 선택, 폴더 탐색, 메타데이터 확인과 원본 키 복사다. 객체 본문, 미리보기, 변경 작업은 각 작업의 API와 권한이 제공될 때 연결한다.
+[웹 탐색기](../../web/README.md)와 [TypeScript SDK](../../sdk/typescript/README.md)의 조회 기준이다. [워크스페이스와 파일 탐색](explorer.md)의 조회 계약을 웹과 TypeScript 클라이언트에 적용한다. 업로드와 다운로드에는 [전송 세션과 서명 규칙](transfer-api.md)을 적용한다.
 
 <a name="wiki-web-entry"></a>
 

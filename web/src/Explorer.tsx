@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Folder, Home, LockKeyhole,
   LogOut, Menu, RefreshCw, Search } from 'lucide-react';
-import type { Workspace, WorkspaceClient } from '@s3-workspace/sdk';
+import { useTransfers } from './Transfers';
+import type { Workspace, WorkspaceClient, TransferClient } from '@s3-workspace/sdk';
 import { Brand, bytes, id, label, Panel, Picture, raw, useNarrow, type Entry } from './shared';
 import { CopyButton, Lookup, ObjectPanel } from './ObjectPanel';
 import { useBrowser } from './useBrowser';
@@ -9,7 +10,7 @@ import { useBrowser } from './useBrowser';
 type Column = '이름' | '크기' | '수정일';
 type Order = { column: Column; reverse: boolean };
 interface Props {
-  client: WorkspaceClient;
+  client: WorkspaceClient & TransferClient;
   workspace: Workspace;
   spaces: Workspace[];
   select: (space: Workspace) => void;
@@ -60,6 +61,13 @@ export function Explorer({ workspace, client, spaces, select, disconnect }: Prop
   const trail = ancestors(workspace.rootPrefix, prefix);
   const name = (path: string) => path === workspace.rootPrefix ? '모든 파일' : path.split('/').at(-2) || '빈 경로 조각';
 
+  const transfers = useTransfers({
+    client, space: workspace.id, prefix, disconnect, navigate,
+    refresh: path => {
+      if (path === prefix) void load(path, undefined, selected.size ? '업로드 후 목록을 갱신하고 선택을 해제했습니다.' : undefined);
+    },
+  });
+
   function navigate(path: string) {
     setRail(false);
     if (path.startsWith(prefix) && path !== prefix) {
@@ -100,7 +108,7 @@ export function Explorer({ workspace, client, spaces, select, disconnect }: Prop
     if (detail && !modal) panel.current?.querySelector('button')?.focus({ preventScroll: true });
     if (!detail || modal || rail) return;
     function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape') dismiss();
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) dismiss();
     }
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
@@ -152,10 +160,10 @@ export function Explorer({ workspace, client, spaces, select, disconnect }: Prop
           aria-current={path === prefix ? 'page' : undefined} title={path} onClick={() => navigate(path)}>
           {i ? <ChevronRight size={14} /> : <Home />}{name(path)}
         </button>)}</nav>
-        <span className="badge"><LockKeyhole size={14} />읽기 전용</span>
+        {transfers.header || <span className="badge"><LockKeyhole size={14} />읽기 전용</span>}
       </header>
       <div className="body">
-        <section className="content" aria-label="파일 목록" ref={content}>
+        <section {...transfers.drop} className={transfers.drag ? 'content dropping' : 'content'} aria-label="파일 목록" ref={content}>
           <h1 tabIndex={-1} ref={heading}>{name(prefix)}</h1>
           <p className="path">{workspace.bucket}/{prefix}</p>
           <div className="tools">
@@ -163,7 +171,10 @@ export function Explorer({ workspace, client, spaces, select, disconnect }: Prop
               <input type="search" aria-label="이름 필터" placeholder="불러온 항목에서 이름 필터" value={filter}
                 disabled={denied} onChange={e => setFilter(e.target.value)} />
             </label>
-            <button className="outline" aria-label="새로고침" onClick={() => navigate(prefix)}><RefreshCw /><span>새로고침</span></button>
+            <div className="list-actions">
+              <button className="outline" aria-label="새로고침" onClick={() => navigate(prefix)}><RefreshCw /><span>새로고침</span></button>
+              {transfers.upload}
+            </div>
           </div>
           {notice && <p role="status">{notice}</p>}
           {selected.size > 0 && <div className="selection">
@@ -221,10 +232,11 @@ export function Explorer({ workspace, client, spaces, select, disconnect }: Prop
           </div>}
         </section>
         {detail && <div ref={panel} className="panel-wrap"><Panel title="객체 상세" close={dismiss} modal={modal}>
-          <ObjectPanel key={JSON.stringify([detail.key, detail.versionId])} detail={detail}
+          <ObjectPanel key={JSON.stringify([detail.key, detail.versionId])} detail={detail} actions={transfers.actions(detail)}
             open={version => void inspect(detail.key, version, detail.entry)} refresh={() => navigate(prefix)} />
         </Panel></div>}
       </div>
     </main>
+    {transfers.dialogs}
   </div>;
 }
