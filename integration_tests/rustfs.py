@@ -198,7 +198,7 @@ def compose_server(project: str, port: int, admin: Credentials) -> Iterator[None
         compose(project, port, admin, "stop")
 
 
-def test_restart(native: bool) -> None:
+def test_restart(native: bool, api: bool = False) -> None:
     """임의 시험 프로젝트만 정리하고 개발 볼륨과 계정은 사용하지 않는다."""
     check_version("rc", "0.1.40")
     if native:
@@ -223,6 +223,10 @@ def test_restart(native: bool) -> None:
                     verify_denials(port, reader)
                     verify_read(port, reader, test=True)
                     print("초기 검증 통과" if first else "재시작 검증 통과")
+                    if api and not first:
+                        from check_api import verify_api
+
+                        verify_api(port, admin, reader)
         finally:
             if not native:
                 compose(project, port, admin, "down", "--volumes")
@@ -236,10 +240,12 @@ def main() -> None:
         cmd.add_argument("--port", type=int, default=9000)
         if name != "stop":
             cmd.add_argument("--native", action="store_true")
-    commands.add_parser("test").add_argument("--native", action="store_true")
+    test = commands.add_parser("test")
+    test.add_argument("--native", action="store_true")
+    test.add_argument("--api", action="store_true")
     args = parser.parse_args()
     if args.command == "test":
-        test_restart(args.native)
+        test_restart(args.native, args.api)
     elif 1 <= args.port <= 65535:
         development(args.command, args.port, getattr(args, "native", False))
     else:

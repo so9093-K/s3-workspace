@@ -2,7 +2,7 @@
 
 S3 호환 저장소를 위한 오픈소스 파일 관리 프로젝트
 
-**상태** · [로컬 RustFS 개발 환경과 S3 통합 시험](integration_tests/README.md) 제공 · 웹 UI와 제품 API는 설계 단계
+**상태** · [로컬 RustFS](integration_tests/README.md) 및 [읽기 전용 조회 서버](server/README.md) 제공 · 웹 UI와 제품 SDK는 설계 단계
 
 ## 설계 목표
 
@@ -12,6 +12,7 @@ S3 호환 저장소를 위한 오픈소스 파일 관리 프로젝트
 
 ## 문서
 
+- [조회 API 명세](api/openapi.yaml)
 - [프로젝트 정체성](docs/vision/PLATFORM_IDENTITY.md)
 - [기술 설계 위키](docs/README.md)
 - [개발 및 검증 기준](docs/development/README.md)

@@ -93,6 +93,13 @@ def bootstrap(port: int, admin: Credentials, reader: Credentials) -> None:
                 if error.response["ResponseMetadata"]["HTTPStatusCode"] != 412:
                     raise
 
+    configure_reader(port, admin, reader, POLICY, "workspace-reader")
+
+
+def configure_reader(
+    port: int, admin: Credentials, reader: Credentials, policy: Path, name: str
+) -> None:
+    """시험 전용 사용자에게 지정한 읽기 정책을 연결한다."""
     # rc의 기본 별칭과 사용자 설정을 격리하고 비밀 키는 인자에 넣지 않는다.
     with TemporaryDirectory() as home:
         env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT") if k in os.environ}
@@ -105,8 +112,8 @@ def bootstrap(port: int, admin: Credentials, reader: Credentials) -> None:
         )
         for args in (
             ["user", "add", "dev", reader.access, "--secret-from-env", "READER_SECRET"],
-            ["policy", "create", "dev", "workspace-reader", str(POLICY.resolve())],
-            ["policy", "attach", "dev", "workspace-reader", "--user", reader.access],
+            ["policy", "create", "dev", name, str(policy.resolve())],
+            ["policy", "attach", "dev", name, "--user", reader.access],
         ):
             result = subprocess.run(
                 ["rc", "admin", *args],

@@ -6,3 +6,10 @@ dependencies = [
     "boto3==1.45.10",
     "filelock==4.7.0",
 ]
+
+[dependency-groups]
+api = [
+    "jsonschema==4.26.0",
+    "openapi-spec-validator==0.9.0",
+    "pyyaml==6.0.5",
+]

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: S3 Workspace
   version: 0.1.0-draft
-  description: 읽기 전용 탐색 계약 초안. 제품 서버와 SDK 구현 전 단계.
+  description: 로컬 워크스페이스 조회 서버의 읽기 전용 계약 초안.
 security:
   - workspaceToken: []
 paths:
