@@ -1,0 +1,259 @@
+openapi: 3.1.0
+info:
+  title: S3 Workspace
+  version: 0.1.0-draft
+  description: 읽기 전용 탐색 계약 초안. 제품 서버와 SDK 구현 전 단계.
+security:
+  - workspaceToken: []
+paths:
+  /v1/workspaces:
+    get:
+      operationId: listWorkspaces
+      summary: 현재 사용자에게 허용된 워크스페이스 조회
+      responses:
+        '200':
+          description: 접근 가능한 워크스페이스 목록. 연결 상태를 보증하지 않는다.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workspaces]
+                properties:
+                  workspaces:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Workspace'
+              example:
+                workspaces:
+                  - id: local
+                    name: Local
+                    bucket: workspace-dev
+                    rootPrefix: files/
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/entries/list:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: listEntries
+      summary: 한 단계의 폴더와 객체 조회
+      description: 읽기 전용 작업. 원본 접두사와 커서를 JSON 본문으로 전달한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListRequest'
+            example:
+              prefix: files/
+              limit: 100
+      responses:
+        '200':
+          description: 한 페이지. nextCursor가 없으면 마지막 페이지다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+              example:
+                prefix: files/
+                entries:
+                  - kind: object
+                    key: files/Report.csv
+                    size: 5
+                  - kind: folder
+                    prefix: files/문서/
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '404':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '502':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/objects/stat:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: statObject
+      summary: 원본 키로 최신 객체 또는 특정 버전의 메타데이터 조회
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatRequest'
+            example:
+              key: files/문서/보고서 + 1.txt
+      responses:
+        '200':
+          description: 요청한 객체의 메타데이터
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectMetadata'
+              example:
+                key: files/문서/보고서 + 1.txt
+                size: 6
+        '400':
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Failure'
+        '404':
+          $ref: '#/components/responses/Failure'
+        '409':
+          $ref: '#/components/responses/Failure'
+        '502':
+          $ref: '#/components/responses/Failure'
+        '503':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
+components:
+  securitySchemes:
+    workspaceToken:
+      type: http
+      scheme: bearer
+      description: 제품 인증 토큰. 저장소 자격 증명과 분리한다.
+  parameters:
+    WorkspaceId:
+      name: workspaceId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/WorkspaceId'
+  responses:
+    Unauthorized:
+      description: 인증 토큰 누락 또는 만료
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema: {type: string, example: Bearer}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Failure:
+      description: 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    WorkspaceId:
+      type: string
+      pattern: '^[a-zA-Z0-9_-]+$'
+    Prefix:
+      type: string
+      description: 버킷 루트는 빈 문자열, 나머지는 /로 끝나는 원본 접두사.
+      anyOf:
+        - const: ''
+        - pattern: '/$'
+    Key:
+      type: string
+      minLength: 1
+      description: 버킷 기준 원본 키. 경로 정규화와 URL 재디코딩을 적용하지 않는다.
+    VersionId:
+      type: string
+      minLength: 1
+      not: {const: 'null'}
+      description: 고정 참조가 가능한 버전 식별자.
+    Workspace:
+      type: object
+      required: [id, name, bucket, rootPrefix]
+      properties:
+        id:
+          $ref: '#/components/schemas/WorkspaceId'
+        name: {type: string, minLength: 1}
+        bucket: {type: string, minLength: 1}
+        rootPrefix:
+          $ref: '#/components/schemas/Prefix'
+    ListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        prefix:
+          $ref: '#/components/schemas/Prefix'
+          description: 생략하면 해당 워크스페이스의 루트 접두사.
+        limit: {type: integer, minimum: 1, maximum: 1000, default: 100}
+        cursor: {type: string, minLength: 1}
+    Page:
+      type: object
+      required: [prefix, entries]
+      properties:
+        prefix:
+          $ref: '#/components/schemas/Prefix'
+        entries:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/FolderEntry'
+              - $ref: '#/components/schemas/ObjectEntry'
+        nextCursor: {type: string, minLength: 1}
+    FolderEntry:
+      type: object
+      required: [kind, prefix]
+      properties:
+        kind: {type: string, const: folder}
+        prefix:
+          $ref: '#/components/schemas/Prefix'
+          minLength: 1
+    ObjectEntry:
+      type: object
+      required: [kind, key, size]
+      properties:
+        kind: {type: string, const: object}
+        key:
+          $ref: '#/components/schemas/Key'
+        size: {type: integer, format: int64, minimum: 0}
+        etag: {type: string}
+        lastModified: {type: string, format: date-time}
+    StatRequest:
+      type: object
+      additionalProperties: false
+      required: [key]
+      properties:
+        key:
+          $ref: '#/components/schemas/Key'
+        versionId:
+          $ref: '#/components/schemas/VersionId'
+    ObjectMetadata:
+      type: object
+      required: [key, size]
+      properties:
+        key:
+          $ref: '#/components/schemas/Key'
+        size: {type: integer, format: int64, minimum: 0}
+        etag: {type: string}
+        lastModified: {type: string, format: date-time}
+        versionId:
+          $ref: '#/components/schemas/VersionId'
+        contentType: {type: string}
+    Error:
+      type: object
+      required: [code, requestId]
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - UNAUTHENTICATED
+            - ACCESS_DENIED
+            - NOT_FOUND
+            - CURSOR_INVALID
+            - VERSION_UNSUPPORTED
+            - STORAGE_PROTOCOL_ERROR
+            - STORAGE_UNAVAILABLE
+            - INTERNAL_ERROR
+        requestId: {type: string, minLength: 1}
