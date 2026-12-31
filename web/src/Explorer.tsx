@@ -56,6 +56,7 @@ export function Explorer({ workspace, client, spaces, select, disconnect }: Prop
   const visible = useMemo(() => sorted(rows, prefix, filter, order), [rows, prefix, filter, order]);
   const checked = visible.filter(row => selected.has(id(row))).length;
   const keys = [...selected.values()].flatMap(row => row.kind === 'object' ? [row.key] : []);
+  const copyValue = JSON.stringify(keys);
   const trail = ancestors(workspace.rootPrefix, prefix);
   const name = (path: string) => path === workspace.rootPrefix ? '모든 파일' : path.split('/').at(-2) || '빈 경로 조각';
 
@@ -167,7 +168,7 @@ export function Explorer({ workspace, client, spaces, select, disconnect }: Prop
           {notice && <p role="status">{notice}</p>}
           {selected.size > 0 && <div className="selection">
             <span role="status">{selected.size}개 선택 · 숨김 {selected.size - checked}개 · 폴더 {selected.size - keys.length}개 제외</span>
-            {keys.length > 0 && <CopyButton title={'키 ' + keys.length + '개 복사'} value={JSON.stringify(keys)} />}
+            {keys.length > 0 && <CopyButton key={copyValue} title={'키 ' + keys.length + '개 복사'} value={copyValue} />}
             <button onClick={() => setSelected(new Map())}>해제</button>
           </div>}
           {!denied && <table aria-label="항목" aria-busy={loading}>
@@ -206,7 +207,7 @@ export function Explorer({ workspace, client, spaces, select, disconnect }: Prop
           </table>}
           {error && <div role="alert"><p>{error}</p><button className="outline"
             onClick={() => void load(prefix, cursor ? list : undefined)}>다시 시도</button></div>}
-          {denied && <Lookup open={(key, version) => void inspect(key, version)} />}
+          {denied && <Lookup invalidate={close} open={(key, version) => void inspect(key, version)} />}
           {!visible.length && !loading && !error && <div className="empty">
             <Folder size={34} />
             <h2>{filter ? '일치하는 항목이 없습니다' : cursor ? '표시할 항목이 없습니다' : '빈 폴더'}</h2>

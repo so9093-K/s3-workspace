@@ -108,3 +108,15 @@ test('네트워크, HTTP, 계약 오류를 구분하고 원문을 제외한다',
   await assert.rejects(client(async () => new Response('bad', { status: 401 })).listWorkspaces(), { kind: 'http', status: 401 });
   await assert.rejects(client(async () => new Response('bad')).listWorkspaces(), contract);
 });
+
+test('요청 본문 오타와 잘못된 타입을 루트 또는 최신본 조회로 대체하지 않는다', async () => {
+  let sent = 0;
+  const sdk = client(async () => { sent++; return Response.json({}); });
+  for (const body of [null, [], 'files/', { Prefix: 'files/' }, { prefix: '', pageSize: 5 }]) {
+    await assert.rejects(sdk.listEntries('team', body), { name: 'WorkspaceError', kind: 'input' });
+  }
+  for (const body of [null, undefined, { key: 'files/a', versionID: 'fixed' }]) {
+    await assert.rejects(sdk.statObject('team', body), { name: 'WorkspaceError', kind: 'input' });
+  }
+  assert.equal(sent, 0);
+});

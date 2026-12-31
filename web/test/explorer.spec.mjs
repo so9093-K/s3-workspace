@@ -137,3 +137,34 @@ test('워크스페이스 변경 뒤 이전 상세 응답을 표시하지 않는�
   await button(page, '연결 해제').click();
   await expect(page.getByLabel('제품 토큰')).toHaveValue('');
 });
+
+test('직접 조회 입력이 바뀌면 이전 키의 상세와 복사 버튼을 지운다', async ({ page }) => {
+  await connect(page, (route, body, stat) => stat
+    ? route.fulfill({ json: { ...body, size: 1 } })
+    : failure(route, 403, 'ACCESS_DENIED'));
+  const key = page.getByLabel('원본 객체 키');
+  await key.fill('files/a');
+  await button(page, '조회').click();
+  await expect(page.locator('code')).toHaveText('files/a');
+  await key.fill('files/b');
+  await expect(button(page, '원본 키 복사')).toHaveCount(0);
+  await button(page, '조회').click();
+  await expect(page.locator('code')).toHaveText('files/b');
+  await page.getByRole('main').locator('.lookup').getByLabel('버전 ID').fill('old');
+  await expect(page.locator('code')).toHaveCount(0);
+});
+
+test('응답을 기다리는 동안 선택이 바뀌면 다른 키에 복사 완료를 표시하지 않는다', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: () => new Promise(resolve => { window.finishCopy = resolve; }) },
+  }));
+  await connect(page, route => route.fulfill({ json: {
+    prefix: first.prefix, entries: [object, { ...object, key: 'files/b' }],
+  } }));
+  await page.getByLabel('a 객체 선택').check();
+  await button(page, '키 1개 복사').click();
+  await page.getByLabel('b 객체 선택').check();
+  await page.evaluate(() => window.finishCopy());
+  await expect(button(page, '키 2개 복사')).toBeVisible();
+  await expect(page.getByText('복사 완료')).toHaveCount(0);
+});

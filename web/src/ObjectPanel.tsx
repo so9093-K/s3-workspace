@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Copy, Search } from 'lucide-react';
 import { bytes, Picture } from './shared';
 import type { Detail } from './useBrowser';
 
-export function Lookup({ open }: { open: (key: string, version?: string) => void }) {
+export function Lookup({ open, invalidate }: {
+  open: (key: string, version?: string) => void;
+  invalidate: () => void;
+}) {
   const [key, setKey] = useState('');
   const [version, setVersion] = useState('');
-  return <form className="lookup" onSubmit={e => { e.preventDefault(); open(key, version || undefined); }}>
+  return <form className="lookup" onChange={invalidate} onSubmit={e => { e.preventDefault(); open(key, version || undefined); }}>
     <h2>원본 키로 상세 조회</h2>
     <label>원본 객체 키<textarea required value={key} onChange={e => setKey(e.target.value)} /></label>
     <label>버전 ID<input value={version} placeholder="생략하면 최신본" onChange={e => setVersion(e.target.value)} /></label>
@@ -16,9 +19,6 @@ export function Lookup({ open }: { open: (key: string, version?: string) => void
 
 export function CopyButton({ value, title }: { value: string; title: string }) {
   const [state, setState] = useState<'done' | 'manual'>();
-  useEffect(() => {
-    setState(undefined);
-  }, [value]);
   return <div className="copy">
     <button onClick={async () => {
       try {

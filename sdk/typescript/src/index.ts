@@ -56,6 +56,14 @@ function originOf(value: string): string {
   return url.origin;
 }
 
+// 잘못된 필드를 버리면 루트 조회나 최신본 조회로 요청 의미가 바뀔 수 있다.
+function checkBody(value: unknown, fields: readonly string[]): void {
+  if (value === null || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).some(key => !fields.includes(key))) {
+    throw new WorkspaceError('input');
+  }
+}
+
 interface Result<T> {
   response?: Response;
   data?: T;
@@ -109,7 +117,9 @@ export function createWorkspaceClient({ baseUrl, getToken, fetch = globalThis.fe
     async listWorkspaces(signal) {
       return read(await api.listWorkspaces({ client, signal }), signal, valid.workspaces);
     },
-    async listEntries(workspaceId, { prefix, limit, cursor } = {}, signal) {
+    async listEntries(workspaceId, request = {}, signal) {
+      checkBody(request, ['prefix', 'limit', 'cursor']);
+      const { prefix, limit, cursor } = request;
       if (!valid.validId(workspaceId) || (prefix !== undefined && !valid.prefix(prefix)) ||
           (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) ||
           (cursor !== undefined && !valid.text(cursor))) throw new WorkspaceError('input');
@@ -117,7 +127,9 @@ export function createWorkspaceClient({ baseUrl, getToken, fetch = globalThis.fe
       const result = await api.listEntries({ client, path: { workspaceId }, body, signal });
       return read(result, signal, page => valid.page(page, body));
     },
-    async statObject(workspaceId, { key, versionId }, signal) {
+    async statObject(workspaceId, request, signal) {
+      checkBody(request, ['key', 'versionId']);
+      const { key, versionId } = request;
       if (!valid.validId(workspaceId) || !valid.text(key) || !valid.version(versionId)) throw new WorkspaceError('input');
       const body = { key, versionId };
       const result = await api.statObject({ client, path: { workspaceId }, body, signal });
