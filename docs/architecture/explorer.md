@@ -57,4 +57,4 @@
 | 503 · `STORAGE_UNAVAILABLE` | 연결 실패·시간 초과·일시적 과부하를 표시한다. 같은 위치에서 재시도할 수 있다. |
 | 500 · `INTERNAL_ERROR` | 요청 추적 ID를 표시한다. 저장소의 내부 응답은 숨긴다. |
 
-[설계 위키](../README.md) · [탐색 검증](../development/README.md#wiki-explorer-tests) · [서버 구성 제안](../adr/0003-workspace-api.md)
+[웹 탐색기와 TypeScript SDK](web.md) · [설계 위키](../README.md) · [탐색 검증](../development/README.md#wiki-explorer-tests) · [서버 구성 제안](../adr/0003-workspace-api.md)
