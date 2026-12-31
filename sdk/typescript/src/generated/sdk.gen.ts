@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client/index.js';
-import type { ListEntriesData, ListEntriesErrors, ListEntriesResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, StatObjectData, StatObjectErrors, StatObjectResponses } from './types.gen.js';
+import type { ChangeTransferData, ChangeTransferErrors, ChangeTransferResponses, ConfirmTransferPartData, ConfirmTransferPartErrors, ConfirmTransferPartResponses, CreateTransferData, CreateTransferErrors, CreateTransferResponses, GetTransferCapabilitiesData, GetTransferCapabilitiesErrors, GetTransferCapabilitiesResponses, GetTransferData, GetTransferErrors, GetTransferResponses, ListEntriesData, ListEntriesErrors, ListEntriesResponses, ListTransferPartsData, ListTransferPartsErrors, ListTransferPartsResponses, ListTransfersData, ListTransfersErrors, ListTransfersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, SignTransferPartData, SignTransferPartErrors, SignTransferPartResponses, StatObjectData, StatObjectErrors, StatObjectResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -48,6 +48,102 @@ export const listEntries = <ThrowOnError extends boolean = false>(options: Optio
 export const statObject = <ThrowOnError extends boolean = false>(options: Options<StatObjectData, ThrowOnError>): RequestResult<StatObjectResponses, StatObjectErrors, ThrowOnError> => (options.client ?? client).post<StatObjectResponses, StatObjectErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/v1/workspaces/{workspaceId}/objects/stat',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 연결 설정과 사용자 권한으로 허용한 작업 조회
+ */
+export const getTransferCapabilities = <ThrowOnError extends boolean = false>(options: Options<GetTransferCapabilitiesData, ThrowOnError>): RequestResult<GetTransferCapabilitiesResponses, GetTransferCapabilitiesErrors, ThrowOnError> => (options.client ?? client).get<GetTransferCapabilitiesResponses, GetTransferCapabilitiesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/workspaces/{workspaceId}/transfers/capabilities',
+    ...options
+});
+
+/**
+ * 동일한 요청 ID와 입력에 기존 세션 반환
+ */
+export const createTransfer = <ThrowOnError extends boolean = false>(options: Options<CreateTransferData, ThrowOnError>): RequestResult<CreateTransferResponses, CreateTransferErrors, ThrowOnError> => (options.client ?? client).post<CreateTransferResponses, CreateTransferErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/workspaces/{workspaceId}/transfers/create',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 본인 세션 한 페이지 조회
+ */
+export const listTransfers = <ThrowOnError extends boolean = false>(options: Options<ListTransfersData, ThrowOnError>): RequestResult<ListTransfersResponses, ListTransfersErrors, ThrowOnError> => (options.client ?? client).post<ListTransfersResponses, ListTransfersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/workspaces/{workspaceId}/transfers/list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 본인 세션 상태와 확인 바이트 조회
+ */
+export const getTransfer = <ThrowOnError extends boolean = false>(options: Options<GetTransferData, ThrowOnError>): RequestResult<GetTransferResponses, GetTransferErrors, ThrowOnError> => (options.client ?? client).get<GetTransferResponses, GetTransferErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}',
+    ...options
+});
+
+/**
+ * 고정 구간의 단기 서명 발급
+ */
+export const signTransferPart = <ThrowOnError extends boolean = false>(options: Options<SignTransferPartData, ThrowOnError>): RequestResult<SignTransferPartResponses, SignTransferPartErrors, ThrowOnError> => (options.client ?? client).post<SignTransferPartResponses, SignTransferPartErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}/sign',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 전송 또는 로컬 저장을 확인한 구간 등록
+ */
+export const confirmTransferPart = <ThrowOnError extends boolean = false>(options: Options<ConfirmTransferPartData, ThrowOnError>): RequestResult<ConfirmTransferPartResponses, ConfirmTransferPartErrors, ThrowOnError> => (options.client ?? client).post<ConfirmTransferPartResponses, ConfirmTransferPartErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}/parts/confirm',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 등록된 구간을 번호순으로 조회
+ */
+export const listTransferParts = <ThrowOnError extends boolean = false>(options: Options<ListTransferPartsData, ThrowOnError>): RequestResult<ListTransferPartsResponses, ListTransferPartsErrors, ThrowOnError> => (options.client ?? client).post<ListTransferPartsResponses, ListTransferPartsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}/parts/list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 변경 번호를 조건으로 세션 상태 변경
+ */
+export const changeTransfer = <ThrowOnError extends boolean = false>(options: Options<ChangeTransferData, ThrowOnError>): RequestResult<ChangeTransferResponses, ChangeTransferErrors, ThrowOnError> => (options.client ?? client).post<ChangeTransferResponses, ChangeTransferErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}/{action}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

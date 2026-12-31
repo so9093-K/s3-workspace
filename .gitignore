@@ -23,6 +23,8 @@
 *.duckdb.wal
 *.sqlite
 *.sqlite3
+*.sqlite-*
+*.sqlite3-*
 *.log
 
 # Build and test output

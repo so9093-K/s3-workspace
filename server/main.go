@@ -27,16 +27,17 @@ type workspace struct {
 }
 
 type connection struct {
-	ID              string  `json:"id"`
-	Name            string  `json:"name"`
-	Bucket          string  `json:"bucket"`
-	Root            *string `json:"rootPrefix"`
-	Endpoint        string  `json:"endpoint"`
-	Region          string  `json:"region"`
-	Profile         string  `json:"profile"`
-	CredentialsFile string  `json:"credentialsFile"`
-	PathStyle       bool    `json:"pathStyle"`
-	Versions        bool    `json:"versions"`
+	Transfers       *transferConfig `json:"transfers"`
+	ID              string          `json:"id"`
+	Name            string          `json:"name"`
+	Bucket          string          `json:"bucket"`
+	Root            *string         `json:"rootPrefix"`
+	Endpoint        string          `json:"endpoint"`
+	Region          string          `json:"region"`
+	Profile         string          `json:"profile"`
+	CredentialsFile string          `json:"credentialsFile"`
+	PathStyle       bool            `json:"pathStyle"`
+	Versions        bool            `json:"versions"`
 }
 
 type account struct {
@@ -46,6 +47,7 @@ type account struct {
 }
 
 type settings struct {
+	TransferDB string       `json:"transferDB"`
 	Workspaces []connection `json:"workspaces"`
 	Users      []account    `json:"users"`
 }
@@ -81,6 +83,9 @@ func loadAPI(path string) (*api, error) {
 		if err != nil {
 			return nil, fmt.Errorf("workspaces[%d] 연결 설정 오류: %w", i, err)
 		}
+		if err := a.configureTransfers(c, store); err != nil {
+			return nil, err
+		}
 		info := workspace{c.ID, c.Name, c.Bucket, *c.Root}
 		a.bindings[c.ID] = binding{info, c.Versions, store}
 		a.workspaces = append(a.workspaces, info)
@@ -96,7 +101,7 @@ func loadAPI(path string) (*api, error) {
 				return nil, fmt.Errorf("users[%d] 워크스페이스 오류", i)
 			}
 			for _, op := range actions {
-				if op != "list" && op != "stat" && op != "version" {
+				if !slices.Contains([]string{"list", "stat", "version", "download", "create", "replace"}, op) {
 					return nil, fmt.Errorf("users[%d] 권한 오류", i)
 				}
 			}
@@ -104,16 +109,39 @@ func loadAPI(path string) (*api, error) {
 		ids[u.ID] = true
 		a.users[token] = u
 	}
+	if len(a.endpoints) > 0 {
+		if cfg.TransferDB == "" {
+			return nil, errors.New("transferDB 경로 필요")
+		}
+		if !filepath.IsAbs(cfg.TransferDB) {
+			cfg.TransferDB = filepath.Join(filepath.Dir(path), cfg.TransferDB)
+		}
+		a.journal, err = openJournal(cfg.TransferDB, false)
+		if err != nil {
+			return nil, errors.New("기존 전송 DB를 열 수 없습니다")
+		}
+	}
 	return a, nil
 }
 
 func run() error {
 	path := flag.String("config", "workspace.json", "워크스페이스 설정 파일")
 	port := flag.Int("port", 8080, "루프백 HTTP 포트")
+	initDB := flag.String("init-transfer-db", "", "새 전송 DB를 생성하고 종료")
 	flag.Parse()
+	if *initDB != "" {
+		j, err := openJournal(*initDB, true)
+		if err != nil {
+			return err
+		}
+		return j.db.Close()
+	}
 	a, err := loadAPI(*path)
 	if err != nil {
 		return err
+	}
+	if a.journal != nil {
+		defer a.journal.db.Close()
 	}
 	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", *port))
 	if err != nil {
@@ -124,6 +152,9 @@ func run() error {
 		WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	if a.journal != nil {
+		go a.maintain(ctx)
+	}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
 	fmt.Printf("http://%s\n", listener.Addr())

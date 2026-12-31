@@ -14,6 +14,8 @@ import (
 )
 
 type api struct {
+	journal    *journal
+	endpoints  map[string]*endpoint
 	workspaces []workspace
 	bindings   map[string]binding
 	users      map[string]account
@@ -64,6 +66,7 @@ const (
 )
 
 var status = map[problem]int{
+	requestConflict: 409, revisionConflict: 409, stateConflict: 409, partConflict: 409, changed: 412,
 	invalid: 400, unauthenticated: 401, denied: 403, missing: 404, stale: 409, unsupported: 409,
 	protocol: 502, unavailable: 503, internal: 500,
 }
@@ -86,6 +89,8 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		body, _ = json.Marshal(map[string]string{"code": string(issue), "requestId": id})
 		w.WriteHeader(status[issue])
+	} else if v, ok := result.(session); ok && (v.State == "cleaning" || v.State == "verifying" || v.State == "completing" || v.State == "preparing") {
+		w.WriteHeader(http.StatusAccepted)
 	}
 	_, _ = w.Write(body)
 }
@@ -110,7 +115,13 @@ func (a *api) dispatch(r *http.Request) (any, problem) {
 	id, action, _ := strings.Cut(rest, "/")
 	b, found := a.bindings[id]
 	grants := user.Grants[id]
-	if !ok || !found || len(grants) == 0 || r.Method != "POST" {
+	if !ok || !found || len(grants) == 0 {
+		return nil, missing
+	}
+	if path, ok := strings.CutPrefix(action, "transfers/"); ok {
+		return a.transfer(r, user, b, path)
+	}
+	if r.Method != "POST" {
 		return nil, missing
 	}
 	switch action {
@@ -131,6 +142,14 @@ func (a *api) dispatch(r *http.Request) (any, problem) {
 
 // null과 필드 생략은 구분한다. 중복 이름, 잘못된 유니코드와 미등록 필드도 거절한다.
 func decode(r *http.Request, out any) bool {
+	return decodeBody(r, out, false)
+}
+
+func decodeTransfer(r *http.Request, out any) bool {
+	return decodeBody(r, out, true)
+}
+
+func decodeBody(r *http.Request, out any, rejectEmpty bool) bool {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
 		return false
@@ -145,7 +164,7 @@ func decode(r *http.Request, out any) bool {
 		return false
 	}
 	for _, raw := range fields {
-		if raw.Kind() == 'n' {
+		if raw.Kind() == 'n' || (rejectEmpty && string(raw) == `""`) {
 			return false
 		}
 	}

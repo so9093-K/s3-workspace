@@ -25,6 +25,11 @@ export function message(error: unknown): string {
     STORAGE_PROTOCOL_ERROR: '저장소 응답을 확인할 수 없습니다.',
     STORAGE_UNAVAILABLE: '저장소에 연결할 수 없습니다.',
     CURSOR_INVALID: '페이지가 만료되었습니다.',
+    IDEMPOTENCY_CONFLICT: '이미 다른 전송에 사용된 요청 ID입니다.',
+    REVISION_CONFLICT: '전송 상태가 변경되었습니다. 다시 조회하세요.',
+    TRANSFER_STATE_CONFLICT: '현재 전송 상태에서는 수행할 수 없습니다.',
+    PART_CONFLICT: '전송 구간의 기록을 다시 확인하세요.',
+    OBJECT_CHANGED: '저장소의 객체가 변경되었습니다.',
     INTERNAL_ERROR: '서버에서 요청을 처리할 수 없습니다.',
   };
   const generic = {

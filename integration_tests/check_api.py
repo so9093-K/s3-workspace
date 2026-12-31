@@ -5,7 +5,7 @@ import os
 import secrets
 import subprocess
 import sys
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
@@ -16,6 +16,7 @@ from botocore.client import BaseClient
 from jsonschema import Draft202012Validator, FormatChecker
 from openapi_spec_validator import validate
 
+from check_transfers import verify_transfers
 from storage import BUCKET, Credentials, client, configure_reader
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -251,22 +252,32 @@ def verify_api(port: int, admin: Credentials, reader: Credentials) -> None:
         )
         versions = _fixture(home, port, admin, reader, root)
         token, other = secrets.token_hex(32), secrets.token_hex(32)
-        with subprocess.Popen(
-            [binary, "-config", "config.json", "-port", "0"],
-            cwd=home,
-            env=dict(os.environ, TOKEN_A=token, TOKEN_B=other),
-            stdout=subprocess.PIPE,
-            text=True,
-        ) as process:
-            try:
-                endpoint = process.stdout.readline().strip()
-                if not endpoint.startswith("http://127.0.0.1:"):
-                    raise RuntimeError("API 기동 실패")
-                _exercise(endpoint, token, other, read, versions, root)
-            finally:
-                process.terminate()
-                try:
-                    process.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    process.kill()
+        def start():
+            return _server(binary, home, token, other)
+
+        with start() as endpoint:
+            _exercise(endpoint, token, other, read, versions, root)
         print("OpenAPI, Boto3 목록·상세, 고정 버전 및 권한 검증 통과")
+        verify_transfers(home, binary, start, port, admin, token, other, root)
+
+
+@contextmanager
+def _server(binary: Path, home: Path, token: str, other: str):
+    with subprocess.Popen(
+        [binary, "-config", "config.json", "-port", "0"],
+        cwd=home,
+        env=dict(os.environ, TOKEN_A=token, TOKEN_B=other),
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as process:
+        try:
+            endpoint = process.stdout.readline().strip()
+            if not endpoint.startswith("http://127.0.0.1:"):
+                raise RuntimeError("API 기동 실패")
+            yield endpoint
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: S3 Workspace
   version: 0.1.0-draft
-  description: 로컬 워크스페이스 조회 서버의 읽기 전용 계약 초안.
+  description: 워크스페이스 탐색과 선택적 전송 세션 제어 계약 초안.
 security:
   - workspaceToken: []
 paths:
@@ -120,6 +120,211 @@ paths:
           $ref: '#/components/responses/Failure'
         default:
           $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/transfers/capabilities:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getTransferCapabilities
+      summary: 연결 설정과 사용자 권한으로 허용한 작업 조회
+      responses:
+        '200':
+          description: 연결 설정과 사용자 권한으로 허용한 작업 조회
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferCapabilities'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/transfers/create:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: createTransfer
+      summary: 동일한 요청 ID와 입력에 기존 세션 반환
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+      responses:
+        '200':
+          description: 동일한 요청 ID와 입력에 기존 세션 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '202':
+          description: 원격 작업 또는 확인 대기. 같은 세션을 다시 조회한다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/transfers/list:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: listTransfers
+      summary: 본인 세션 한 페이지 조회
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferListRequest'
+      responses:
+        '200':
+          description: 본인 세션 한 페이지 조회
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/transfers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferId'
+    get:
+      operationId: getTransfer
+      summary: 본인 세션 상태와 확인 바이트 조회
+      responses:
+        '200':
+          description: 본인 세션 상태와 확인 바이트 조회
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '202':
+          description: 원격 작업 또는 확인 대기. 같은 세션을 다시 조회한다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/transfers/{id}/sign:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: signTransferPart
+      summary: 고정 구간의 단기 서명 발급
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartRequest'
+      responses:
+        '200':
+          description: 고정 구간의 단기 서명 발급
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartTicket'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/transfers/{id}/parts/confirm:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: confirmTransferPart
+      summary: 전송 또는 로컬 저장을 확인한 구간 등록
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Part'
+      responses:
+        '200':
+          description: 전송 또는 로컬 저장을 확인한 구간 등록
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '202':
+          description: 원격 작업 또는 확인 대기. 같은 세션을 다시 조회한다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/transfers/{id}/parts/list:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferId'
+    post:
+      operationId: listTransferParts
+      summary: 등록된 구간을 번호순으로 조회
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartListRequest'
+      responses:
+        '200':
+          description: 등록된 구간을 번호순으로 조회
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
+  /v1/workspaces/{workspaceId}/transfers/{id}/{action}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferId'
+      - name: action
+        in: path
+        required: true
+        schema: {type: string, enum: [pause, resume, complete, cancel]}
+    post:
+      operationId: changeTransfer
+      summary: 변경 번호를 조건으로 세션 상태 변경
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRevision'
+      responses:
+        '200':
+          description: 변경 번호를 조건으로 세션 상태 변경
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '202':
+          description: 원격 작업 또는 확인 대기. 같은 세션을 다시 조회한다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Failure'
 components:
   securitySchemes:
     workspaceToken:
@@ -127,6 +332,11 @@ components:
       scheme: bearer
       description: 제품 인증 토큰. 저장소 자격 증명과 분리한다.
   parameters:
+    TransferId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
     WorkspaceId:
       name: workspaceId
       in: path
@@ -256,5 +466,123 @@ components:
             - VERSION_UNSUPPORTED
             - STORAGE_PROTOCOL_ERROR
             - STORAGE_UNAVAILABLE
+            - IDEMPOTENCY_CONFLICT
+            - REVISION_CONFLICT
+            - TRANSFER_STATE_CONFLICT
+            - PART_CONFLICT
+            - OBJECT_CHANGED
             - INTERNAL_ERROR
         requestId: {type: string, minLength: 1}
+
+    Digest:
+      type: string
+      description: SHA-256 결과 32바이트의 표준 Base64 표현.
+      pattern: '^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$'
+    TransferCapabilities:
+      type: object
+      required: [download, create, replace, partSize, maxParts, checksum]
+      properties:
+        download: {type: boolean}
+        create: {type: boolean}
+        replace: {type: boolean}
+        partSize: {type: integer, minimum: 1}
+        maxParts: {type: integer, minimum: 1, maximum: 10000}
+        checksum: {type: string, const: SHA256}
+    TransferRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, operation, key]
+      properties:
+        requestId: {type: string, pattern: '^[a-zA-Z0-9_-]{1,128}$'}
+        operation: {type: string, enum: [create, replace, download]}
+        key: {$ref: '#/components/schemas/Key'}
+        size: {type: integer, minimum: 0, maximum: 167772160000}
+        sha256: {$ref: '#/components/schemas/Digest'}
+        etag: {type: string, minLength: 3, maxLength: 256}
+        versionId: {$ref: '#/components/schemas/VersionId'}
+      oneOf:
+        - properties: {operation: {const: create}}
+          required: [size, sha256]
+          not: {anyOf: [{required: [etag]}, {required: [versionId]}]}
+        - properties: {operation: {const: replace}}
+          required: [size, sha256, etag]
+          not: {required: [versionId]}
+        - properties: {operation: {const: download}}
+          anyOf: [{required: [etag]}, {required: [versionId]}]
+          not: {anyOf: [{required: [size]}, {required: [sha256]}]}
+    Transfer:
+      type: object
+      required: [id, operation, key, size, partSize, confirmedBytes, revision, state, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        operation: {type: string, enum: [create, replace, download]}
+        key: {$ref: '#/components/schemas/Key'}
+        size: {type: integer, minimum: 0}
+        partSize: {type: integer, minimum: 1}
+        confirmedBytes: {type: integer, minimum: 0}
+        revision: {type: integer, minimum: 1}
+        state: {type: string, enum: [preparing, active, paused, completing, verifying, completed, cleaning, cancelled, expired, conflict, failed]}
+        expiresAt: {type: string, format: date-time}
+        etag: {type: string}
+        versionId: {$ref: '#/components/schemas/VersionId'}
+        sha256: {$ref: '#/components/schemas/Digest'}
+    TransferListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        cursor: {type: string, format: uuid}
+    TransferPage:
+      type: object
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/Transfer'}
+        nextCursor: {type: string, format: uuid}
+    TransferRevision:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: {type: integer, minimum: 1}
+    PartRequest:
+      type: object
+      additionalProperties: false
+      required: [number]
+      properties:
+        number: {type: integer, minimum: 1, maximum: 10000}
+        checksum: {$ref: '#/components/schemas/Digest'}
+    PartTicket:
+      type: object
+      required: [url, method, headers, expiresAt]
+      properties:
+        url: {type: string, format: uri}
+        method: {type: string, enum: [GET, PUT]}
+        headers:
+          type: object
+          additionalProperties: {type: string}
+        expiresAt: {type: string, format: date-time}
+    Part:
+      type: object
+      additionalProperties: false
+      required: [number, size, checksum]
+      properties:
+        number: {type: integer, minimum: 1, maximum: 10000}
+        size: {type: integer, minimum: 1}
+        checksum: {$ref: '#/components/schemas/Digest'}
+        etag: {type: string, minLength: 3, maxLength: 256}
+    PartListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        after: {type: integer, minimum: 0, maximum: 10000}
+    PartPage:
+      type: object
+      required: [parts, more]
+      properties:
+        parts:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/Part'}
+        more: {type: boolean}
