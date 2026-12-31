@@ -49,7 +49,7 @@ flowchart TD
 
 ## 프로젝트 구성
 
-웹과 서버의 인터페이스 변경을 함께 검토할 수 있도록 하나의 저장소에서 관리한다. 현재 [조회 서버](../../server/README.md), HTTP 계약과 통합 시험을 제공한다. 웹, 제품 SDK와 CLI는 제안 단계다.
+웹과 서버의 인터페이스 변경을 함께 검토할 수 있도록 하나의 저장소에서 관리한다. [조회 서버](../../server/README.md), [웹 탐색기](../../web/README.md), [TypeScript SDK](../../sdk/typescript/README.md)와 통합 시험을 제공한다. Python SDK와 CLI는 제안 단계다.
 
 - `api/` — 제품 HTTP 계약 및 SDK 생성 입력
 - `server/` — 제품 API, 접근 제어, S3 호환 저장소 연결

@@ -85,7 +85,18 @@ git diff --cached
 
 ## 웹과 SDK 검증
 
-[웹 탐색기와 TypeScript SDK](../architecture/web.md)의 검증은 생성 타입, HTTP 클라이언트, 브라우저 시나리오로 구분한다.
+[웹 탐색기와 TypeScript SDK](../architecture/web.md)의 검증은 생성 타입, HTTP 클라이언트, 브라우저 시나리오로 구분한다. Node.js 24와 npm 11로 저장소 루트에서 실행한다.
+
+```sh
+npm ci --ignore-scripts
+npx playwright install chromium
+npm run check
+git diff --exit-code -- sdk/typescript/src/generated
+```
+
+Linux에서 브라우저 시스템 의존성이 필요하면 설치 명령에 `--with-deps`를 추가한다. `npm run check`는 명세에서 코드 재생성, SDK와 웹 빌드, Node.js 및 Chromium 시험을 순서대로 실행한다. [CI](../../.github/workflows/client.yaml)는 생성 디렉터리에 추적하지 않은 파일이 생긴 경우에도 실패한다. 생성물 변경 시 [명세](../../api/openapi.yaml)와 [생성 설정](../../sdk/typescript/openapi-ts.config.ts)을 함께 검토한다.
+
+브라우저 자동 시험은 API 응답을 대체해 오류와 경합을 재현한다. 실제 저장소 연동은 [개발 환경](../../web/README.md)에서 별도로 검증한다. `files/문서/보고서 + 1.txt`의 키, 크기와 ETag를 웹 상세, Node.js SDK, Boto3로 비교한다.
 
 | 조건 | 통과 기준 |
 | --- | --- |
