@@ -1,0 +1,31 @@
+.list-actions, .object-actions, .queue-top, .queue article div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.list-actions, .transfer-button { flex: none; }
+.transfer-button { color: var(--brand); font-weight: 600; background: var(--tint); }
+.list-actions .upload { width: auto; padding-inline: 15px; border: 1px solid var(--brand); }
+.object-actions { margin-top: 16px; flex-wrap: wrap; }
+.object-actions:empty { display: none; }
+.object-actions button { padding: 8px 6px; flex: 1; white-space: nowrap; font-size: 13px; }
+.object-actions button:first-child { color: var(--brand); font-weight: 600; }
+.content.dropping { outline: 2px dashed var(--brand); outline-offset: -8px; background: var(--tint); }
+.upload-form, .queue, .queue article { display: grid; gap: 12px; }
+.upload-form { margin-top: 28px; }
+.upload-form svg { color: var(--brand); }
+.upload-form small { margin-top: -10px; }
+.upload-form label { margin: 8px 0; }
+.upload-form input { margin-top: 5px; }
+.upload-form code { margin-bottom: 0; }
+.upload-form p, .queue p { font-size: 13px; }
+.queue-top { justify-content: space-between; color: var(--muted); }
+.queue article { gap: 6px; padding: 17px 0 8px; border-top: 1px solid var(--line); }
+.queue article bdi { white-space: pre-wrap; font-weight: 600; }
+.queue article progress { accent-color: var(--brand); width: 100%; }
+.queue article div { flex-wrap: wrap; }
+.queue article button { padding: 6px 8px; color: var(--brand); font-size: 13px; }
+@media (max-width: 780px) {
+  .transfer-button { font-size: 12px; gap: 5px; padding: 6px; }
+  .list-actions .upload, .list-actions .outline { padding-inline: 10px; }
+}

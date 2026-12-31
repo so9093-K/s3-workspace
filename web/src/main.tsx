@@ -1,12 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, KeyRound, LockKeyhole, LogOut } from 'lucide-react';
-import { createWorkspaceClient, type Workspace, type WorkspaceClient } from '@s3-workspace/sdk';
+import { createWorkspaceClient, type Workspace, type WorkspaceClient, type TransferClient } from '@s3-workspace/sdk';
 import { Brand, message } from './shared';
 import { Explorer } from './Explorer';
 import './style.css';
 
-type Session = { client: WorkspaceClient; spaces: Workspace[] };
+type Session = { client: WorkspaceClient & TransferClient; spaces: Workspace[] };
 
 function App() {
   const [session, setSession] = useState<Session>();

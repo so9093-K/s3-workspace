@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Copy, Search } from 'lucide-react';
 import { bytes, Picture } from './shared';
 import type { Detail } from './useBrowser';
@@ -34,7 +34,8 @@ export function CopyButton({ value, title }: { value: string; title: string }) {
   </div>;
 }
 
-export function ObjectPanel({ detail, open, refresh }: {
+export function ObjectPanel({ detail, open, refresh, actions }: {
+  actions: ReactNode;
   detail: Detail; open: (version?: string) => void; refresh: () => void;
 }) {
   const { data, key, versionId, entry, error } = detail;
@@ -47,6 +48,7 @@ export function ObjectPanel({ detail, open, refresh }: {
         <p>{data.contentType}</p>
         {!versionId && data.etag && entry?.etag && entry.etag !== data.etag &&
           <p role="alert">목록 조회 후 변경된 객체입니다. <button onClick={refresh}>목록 새로고침</button></p>}
+        {actions}
         <dl>
           <dt>크기</dt><dd title={data.size + ' B'}>{bytes(data.size)}</dd>
           {data.lastModified && <><dt>수정일</dt><dd>{new Date(data.lastModified).toLocaleString('ko')}</dd></>}
