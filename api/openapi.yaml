@@ -159,7 +159,8 @@ components:
       description: 버킷 루트는 빈 문자열, 나머지는 /로 끝나는 원본 접두사.
       anyOf:
         - const: ''
-        - pattern: '/$'
+        - type: string
+          pattern: '/$'
     Key:
       type: string
       minLength: 1
