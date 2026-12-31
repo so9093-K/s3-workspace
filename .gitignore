@@ -44,3 +44,7 @@ Thumbs.db
 desktop.ini
 .idea/
 .vscode/
+
+# Browser tests
+/web/test-results/
+/web/playwright-report/

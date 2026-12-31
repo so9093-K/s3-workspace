@@ -1,0 +1,42 @@
+name: Web and SDK
+
+on:
+  pull_request:
+    paths:
+      - api/**
+      - sdk/typescript/**
+      - web/**
+      - package*.json
+      - .github/workflows/client.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run generate
+      - name: 생성 코드 일치 확인
+        shell: bash
+        run: |
+          git diff --exit-code -- sdk/typescript/src/generated
+          test -z "$(git ls-files --others --exclude-standard sdk/typescript/src/generated)"
+      - run: npm run build
+      - run: npm test -w sdk/typescript
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os != 'Linux'
+        run: npx playwright install chromium
+      - run: npm test -w web

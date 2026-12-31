@@ -1,0 +1,16 @@
+{
+  "name": "s3-workspace",
+  "private": true,
+  "workspaces": ["sdk/typescript", "web"],
+  "engines": { "node": ">=24", "npm": ">=11" },
+  "scripts": {
+    "generate": "npm run generate -w @s3-workspace/sdk",
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces",
+    "dev": "npm run build -w @s3-workspace/sdk && npm run dev -w web",
+    "check": "npm run generate && npm run build && npm test"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

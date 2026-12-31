@@ -2,7 +2,13 @@
 
 S3 호환 저장소를 위한 오픈소스 파일 관리 프로젝트
 
-**상태** · [로컬 RustFS](integration_tests/README.md) 및 [읽기 전용 조회 서버](server/README.md) 제공 · 웹 UI와 제품 SDK는 설계 단계
+[웹 탐색기](web/README.md)와 [TypeScript SDK](sdk/typescript/README.md)에서 폴더 단위 목록과 객체 메타데이터를 조회할 수 있다. 현재 제공 범위는 읽기 전용이다.
+
+## 로컬 실행
+
+1. [RustFS 개발 환경](integration_tests/README.md) 초기화
+2. [조회 서버](server/README.md) 실행
+3. [웹 탐색기](web/README.md) 실행 및 제품 토큰으로 연결
 
 ## 설계 목표
 
