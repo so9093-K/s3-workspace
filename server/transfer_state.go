@@ -24,6 +24,18 @@ func (j *journal) reconcile(ctx context.Context, e *endpoint, v *job, parts []pa
 	return ""
 }
 
+// 빈 파일은 조건부 범위 요청이 없으므로 저장 위치를 열기 전에 원본을 다시 대조한다.
+func (e *endpoint) checkDownload(ctx context.Context, v *job) problem {
+	meta, issue := e.reader.stat(ctx, v.Info.Key, v.Info.Version)
+	if issue != "" {
+		return issue
+	}
+	if meta.Size != v.Info.Size || meta.ETag != v.Info.ETag {
+		return changed
+	}
+	return ""
+}
+
 func (j *journal) change(ctx context.Context, e *endpoint, v *job, action string, revision int64) problem {
 	state := v.Info.State
 	if (action == "complete" && state == "completed") || (action == "cancel" && state == "cancelled") {
@@ -41,6 +53,12 @@ func (j *journal) change(ctx context.Context, e *endpoint, v *job, action string
 	case "resume":
 		if state != "paused" && state != "active" {
 			return stateConflict
+		}
+		if v.Info.Operation == "download" {
+			if issue := e.checkDownload(ctx, v); issue != "" {
+				return issue
+			}
+			return j.transition(ctx, v, "active")
 		}
 		parts, err := j.parts(ctx, v.Info.ID, 0, maxParts)
 		if err != nil {
@@ -73,12 +91,8 @@ func (j *journal) change(ctx context.Context, e *endpoint, v *job, action string
 		}
 		if v.Info.Operation == "download" {
 			if v.Info.Size == 0 {
-				meta, p := e.reader.stat(ctx, v.Info.Key, v.Info.Version)
-				if p != "" {
-					return p
-				}
-				if meta.Size != 0 || meta.ETag != v.Info.ETag {
-					return changed
+				if issue := e.checkDownload(ctx, v); issue != "" {
+					return issue
 				}
 			}
 			return j.transition(ctx, v, "completed")

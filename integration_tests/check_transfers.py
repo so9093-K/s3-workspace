@@ -168,5 +168,12 @@ def verify_transfers(home, binary, start, port, admin, token, other, root) -> No
         assert call(fresh["id"] + "/complete", dict(revision=fresh["revision"]))["state"] == "completed"
         assert root.get_object(Bucket=BUCKET, Key=key)["Body"].read() == b"new"
         empty = call("create", dict(request, key=key + ".empty", requestId="zero", size=0, sha256=digest(b"")))
-        assert call(empty["id"] + "/complete", dict(revision=empty["revision"]))["state"] == "completed"
+        zero = call(empty["id"] + "/complete", dict(revision=empty["revision"]))
+        assert zero["state"] == "completed"
+        source = call("create", dict(download, requestId="read-zero", key=zero["key"], etag=zero["etag"]))
+        paused = call(source["id"] + "/pause", dict(revision=source["revision"]))
+        root.put_object(Bucket=BUCKET, Key=zero["key"], Body=b"changed")
+        mismatch = call(source["id"] + "/resume", dict(revision=paused["revision"]), expected=412)
+        assert mismatch["code"] == "OBJECT_CHANGED" and call(source["id"]) == paused
+        assert call("list", {})["sessions"][0] == paused
     print("분할 전송, 세션 복구, 조건부 쓰기 및 충돌 후 정리 검증 통과")

@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -228,5 +229,84 @@ func TestRecoverUncertainAndExpired(t *testing.T) {
 	a.sweep(ctx)
 	if calls.Load() != 2 {
 		t.Fatal("미확정 업로드 인수 또는 완료 후 재실행")
+	}
+}
+
+func TestResumeChecksDownloadBeforeLocalWrite(t *testing.T) {
+	j := newJournal(t, filepath.Join(t.TempDir(), "sessions.sqlite"), true)
+	v := testJob("paused")
+	v.Info.Operation, v.Info.ETag, v.Info.Version = "download", `"old"`, "v1"
+	ctx := t.Context()
+	if ok, err := j.insert(ctx, v, "download", []byte("{}")); !ok || err != nil {
+		t.Fatal(err)
+	}
+	var mode atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "HEAD" || r.URL.Query().Get("versionId") != "v1" {
+			t.Error("고정 버전 조회 누락")
+		}
+		w.Header().Set("Content-Length", "0")
+		w.Header().Set("x-amz-version-id", "v1")
+		w.Header().Set("ETag", `"old"`)
+		switch mode.Load() {
+		case 0:
+			w.Header().Set("ETag", `"new"`)
+		case 1:
+			w.Header().Set("Content-Length", "1")
+		case 2:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	client := s3.New(s3.Options{BaseEndpoint: aws.String(server.URL), Region: "us-east-1", UsePathStyle: true,
+		Credentials: credentials.NewStaticCredentialsProvider("fixture", "fixture", ""), RetryMaxAttempts: 1})
+	e := &endpoint{reader: &s3Store{client, "bucket"}}
+	for i, want := range []problem{changed, changed, missing, ""} {
+		mode.Store(int32(i))
+		if got := j.change(ctx, e, v, "resume", 1); got != want {
+			t.Fatalf("재개 시도 %d: %q, 기대 %q", i, got, want)
+		}
+		if want != "" && (v.Info.State != "paused" || v.Info.Revision != 1) {
+			t.Fatal("대조 실패 후 세션 변경")
+		}
+	}
+	if v.Info.State != "active" || v.Info.Revision != 2 {
+		t.Fatal("동일한 원본 재개 실패")
+	}
+}
+
+func TestSessionPagesKeepRecentTransfersFirst(t *testing.T) {
+	j := newJournal(t, filepath.Join(t.TempDir(), "sessions.sqlite"), true)
+	ctx := t.Context()
+	s := transferScope{owner: "first", space: "data", endpoint: &endpoint{target: "generation1"}, caps: capabilities{Create: true}}
+	insert := func(i int) string {
+		t.Helper()
+		v := testJob("active")
+		v.Info.ID = fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+		if ok, err := j.insert(ctx, v, v.Info.ID, []byte("{}")); !ok || err != nil {
+			t.Fatal(err)
+		}
+		return v.Info.ID
+	}
+	var ids []string
+	for i := range pageSize + 2 {
+		ids = append(ids, insert(i))
+	}
+	read := func(cursor string) sessionPage {
+		t.Helper()
+		raw, issue := j.list(ctx, s, cursor)
+		if issue != "" {
+			t.Fatal(issue)
+		}
+		return raw.(sessionPage)
+	}
+	first := read("")
+	if len(first.Sessions) != pageSize || first.Sessions[0].ID != ids[pageSize+1] || first.Next != ids[2] {
+		t.Fatal("최근 세션 또는 커서 불일치")
+	}
+	insert(pageSize + 2)
+	last := read(first.Next)
+	if len(last.Sessions) != 2 || last.Next != "" || last.Sessions[0].ID != ids[1] || last.Sessions[1].ID != ids[0] {
+		t.Fatal("페이지 사이의 세션 추가로 중복 또는 누락 발생")
 	}
 }
