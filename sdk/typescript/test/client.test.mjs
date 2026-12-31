@@ -120,3 +120,72 @@ test('요청 본문 오타와 잘못된 타입을 루트 또는 최신본 조회
   }
   assert.equal(sent, 0);
 });
+
+const id = '4cc249c7-ced0-4a28-8e04-b44deab20000';
+const sha256 = '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=';
+const expiresAt = '2030-01-01T00:00:00Z';
+const create = { requestId: 'r1', key: 'files/한글 + %2F', operation: 'create', size: 0, sha256 };
+const session = {
+  id, key: create.key, operation: 'create', size: 0, sha256, expiresAt,
+  partSize: 16777216, confirmedBytes: 0, revision: 1, state: 'active',
+};
+
+test('전송 세션의 원본 키, 상태 변경, 확인 대기와 충돌', async () => {
+  const paths = [];
+  const sdk = client(async request => {
+    assert.equal(request.headers.get('Authorization'), 'Bearer fixture');
+    paths.push(new URL(request.url).pathname);
+    if (paths.length === 1) {
+      assert.deepEqual(await request.json(), create);
+      return Response.json(session);
+    }
+    assert.deepEqual(await request.json(), { revision: 1 });
+    return Response.json({ ...session, state: 'verifying', revision: 2 }, { status: 202 });
+  });
+  const active = await sdk.createTransfer('team', create);
+  const pending = await sdk.changeTransfer('team', active.id, 'complete', active.revision);
+  assert.equal(pending.state, 'verifying');
+  assert.deepEqual(paths, ['/v1/workspaces/team/transfers/create', '/v1/workspaces/team/transfers/' + id + '/complete']);
+  assert.deepEqual(await reply(session).getTransfer('team', id), session);
+  await assert.rejects(reply({ ...session, key: 'other' }).createTransfer('team', create), contract);
+  await assert.rejects(reply({ ...session, confirmedBytes: 1 }).getTransfer('team', id), contract);
+  for (const [code, status] of [['REVISION_CONFLICT', 409], ['OBJECT_CHANGED', 412]]) {
+    const bad = client(async () => Response.json({ code, requestId: 'r' }, { status }));
+    await assert.rejects(bad.changeTransfer('team', id, 'complete', 1), { kind: 'http', code, status });
+  }
+});
+
+test('클라이언트 입력 오류는 네트워크 요청 전에 거절한다', async () => {
+  let calls = 0;
+  const sdk = client(async () => { calls++; throw new Error(); });
+  const invalid = { kind: 'input' };
+  for (const body of [{ ...create, operation: 'replace' }, { ...create, key: 'files/../a' },
+    { ...create, bucket: 'other' }, { ...create, sha256: 'bad' }, { ...create, etag: '"old"' }]) {
+    await assert.rejects(sdk.createTransfer('team', body), invalid);
+  }
+  await assert.rejects(sdk.changeTransfer('team', id, 'cancel/../sign', 1), invalid);
+  await assert.rejects(sdk.getTransfer('team', '../'), invalid);
+  await assert.rejects(sdk.listTransferParts('team', id, { after: -1 }), invalid);
+  await assert.rejects(sdk.signTransferPart('team', id, { number: 0 }), invalid);
+  assert.equal(calls, 0);
+});
+
+test('서명 요청의 메서드와 전송 헤더, 세션·파트 페이지 검증', async () => {
+  const caps = { download: true, create: true, replace: false, partSize: 16777216, maxParts: 10000, checksum: 'SHA256' };
+  assert.deepEqual(await reply(caps).getTransferCapabilities('team'), caps);
+  assert.deepEqual((await reply({ sessions: [session] }).listTransfers('team')).sessions, [session]);
+  const part = { number: 1, checksum: sha256 };
+  const ticket = { url: 'https://store.example/a?partNumber=1', method: 'PUT', expiresAt,
+    headers: { 'X-Amz-Checksum-Sha256': sha256 } };
+  assert.deepEqual(await reply(ticket).signTransferPart('team', id, part), ticket);
+  for (const t of [{ ...ticket, method: 'GET' }, { ...ticket, url: 'http://host/a?partNumber=1' },
+    { ...ticket, headers: { ...ticket.headers, Authorization: 'invalid' } }]) {
+    await assert.rejects(reply(t).signTransferPart('team', id, part), contract);
+  }
+  const receipt = { ...part, size: 1, etag: '"part"' };
+  const current = { ...session, size: 1, confirmedBytes: 1 };
+  assert.deepEqual(await reply(current).confirmTransferPart('team', id, receipt), current);
+  const page = { parts: [receipt], more: false };
+  assert.deepEqual(await reply(page).listTransferParts('team', id), page);
+  await assert.rejects(reply(page).listTransferParts('team', id, { after: 1 }), contract);
+});

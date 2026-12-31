@@ -71,9 +71,99 @@ export type ObjectMetadata = {
 };
 
 export type Error = {
-    code: 'INVALID_REQUEST' | 'UNAUTHENTICATED' | 'ACCESS_DENIED' | 'NOT_FOUND' | 'CURSOR_INVALID' | 'VERSION_UNSUPPORTED' | 'STORAGE_PROTOCOL_ERROR' | 'STORAGE_UNAVAILABLE' | 'INTERNAL_ERROR';
+    code: 'INVALID_REQUEST' | 'UNAUTHENTICATED' | 'ACCESS_DENIED' | 'NOT_FOUND' | 'CURSOR_INVALID' | 'VERSION_UNSUPPORTED' | 'STORAGE_PROTOCOL_ERROR' | 'STORAGE_UNAVAILABLE' | 'IDEMPOTENCY_CONFLICT' | 'REVISION_CONFLICT' | 'TRANSFER_STATE_CONFLICT' | 'PART_CONFLICT' | 'OBJECT_CHANGED' | 'INTERNAL_ERROR';
     requestId: string;
 };
+
+/**
+ * SHA-256 결과 32바이트의 표준 Base64 표현.
+ */
+export type Digest = string;
+
+export type TransferCapabilities = {
+    download: boolean;
+    create: boolean;
+    replace: boolean;
+    partSize: number;
+    maxParts: number;
+    checksum: 'SHA256';
+};
+
+export type TransferRequest = ({
+    operation?: 'create';
+} | {
+    operation?: 'replace';
+} | (unknown & {
+    operation?: 'download';
+})) & {
+    requestId: string;
+    operation: 'create' | 'replace' | 'download';
+    key: Key;
+    size?: number;
+    sha256?: Digest;
+    etag?: string;
+    versionId?: VersionId;
+};
+
+export type Transfer = {
+    id: string;
+    operation: 'create' | 'replace' | 'download';
+    key: Key;
+    size: number;
+    partSize: number;
+    confirmedBytes: number;
+    revision: number;
+    state: 'preparing' | 'active' | 'paused' | 'completing' | 'verifying' | 'completed' | 'cleaning' | 'cancelled' | 'expired' | 'conflict' | 'failed';
+    expiresAt: string;
+    etag?: string;
+    versionId?: VersionId;
+    sha256?: Digest;
+};
+
+export type TransferListRequest = {
+    cursor?: string;
+};
+
+export type TransferPage = {
+    sessions: Array<Transfer>;
+    nextCursor?: string;
+};
+
+export type TransferRevision = {
+    revision: number;
+};
+
+export type PartRequest = {
+    number: number;
+    checksum?: Digest;
+};
+
+export type PartTicket = {
+    url: string;
+    method: 'GET' | 'PUT';
+    headers: {
+        [key: string]: string;
+    };
+    expiresAt: string;
+};
+
+export type Part = {
+    number: number;
+    size: number;
+    checksum: Digest;
+    etag?: string;
+};
+
+export type PartListRequest = {
+    after?: number;
+};
+
+export type PartPage = {
+    parts: Array<Part>;
+    more: boolean;
+};
+
+export type TransferId = string;
 
 export type WorkspaceId2 = WorkspaceId;
 
@@ -217,3 +307,273 @@ export type StatObjectResponses = {
 };
 
 export type StatObjectResponse = StatObjectResponses[keyof StatObjectResponses];
+
+export type GetTransferCapabilitiesData = {
+    body?: never;
+    path: {
+        workspaceId: WorkspaceId;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspaceId}/transfers/capabilities';
+};
+
+export type GetTransferCapabilitiesErrors = {
+    /**
+     * 인증 토큰 누락 또는 만료
+     */
+    401: Error;
+    /**
+     * 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+     */
+    default: Error;
+};
+
+export type GetTransferCapabilitiesError = GetTransferCapabilitiesErrors[keyof GetTransferCapabilitiesErrors];
+
+export type GetTransferCapabilitiesResponses = {
+    /**
+     * 연결 설정과 사용자 권한으로 허용한 작업 조회
+     */
+    200: TransferCapabilities;
+};
+
+export type GetTransferCapabilitiesResponse = GetTransferCapabilitiesResponses[keyof GetTransferCapabilitiesResponses];
+
+export type CreateTransferData = {
+    body: TransferRequest;
+    path: {
+        workspaceId: WorkspaceId;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspaceId}/transfers/create';
+};
+
+export type CreateTransferErrors = {
+    /**
+     * 인증 토큰 누락 또는 만료
+     */
+    401: Error;
+    /**
+     * 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+     */
+    default: Error;
+};
+
+export type CreateTransferError = CreateTransferErrors[keyof CreateTransferErrors];
+
+export type CreateTransferResponses = {
+    /**
+     * 동일한 요청 ID와 입력에 기존 세션 반환
+     */
+    200: Transfer;
+    /**
+     * 원격 작업 또는 확인 대기. 같은 세션을 다시 조회한다.
+     */
+    202: Transfer;
+};
+
+export type CreateTransferResponse = CreateTransferResponses[keyof CreateTransferResponses];
+
+export type ListTransfersData = {
+    body: TransferListRequest;
+    path: {
+        workspaceId: WorkspaceId;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspaceId}/transfers/list';
+};
+
+export type ListTransfersErrors = {
+    /**
+     * 인증 토큰 누락 또는 만료
+     */
+    401: Error;
+    /**
+     * 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+     */
+    default: Error;
+};
+
+export type ListTransfersError = ListTransfersErrors[keyof ListTransfersErrors];
+
+export type ListTransfersResponses = {
+    /**
+     * 본인 세션 한 페이지 조회
+     */
+    200: TransferPage;
+};
+
+export type ListTransfersResponse = ListTransfersResponses[keyof ListTransfersResponses];
+
+export type GetTransferData = {
+    body?: never;
+    path: {
+        workspaceId: WorkspaceId;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}';
+};
+
+export type GetTransferErrors = {
+    /**
+     * 인증 토큰 누락 또는 만료
+     */
+    401: Error;
+    /**
+     * 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+     */
+    default: Error;
+};
+
+export type GetTransferError = GetTransferErrors[keyof GetTransferErrors];
+
+export type GetTransferResponses = {
+    /**
+     * 본인 세션 상태와 확인 바이트 조회
+     */
+    200: Transfer;
+    /**
+     * 원격 작업 또는 확인 대기. 같은 세션을 다시 조회한다.
+     */
+    202: Transfer;
+};
+
+export type GetTransferResponse = GetTransferResponses[keyof GetTransferResponses];
+
+export type SignTransferPartData = {
+    body: PartRequest;
+    path: {
+        workspaceId: WorkspaceId;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}/sign';
+};
+
+export type SignTransferPartErrors = {
+    /**
+     * 인증 토큰 누락 또는 만료
+     */
+    401: Error;
+    /**
+     * 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+     */
+    default: Error;
+};
+
+export type SignTransferPartError = SignTransferPartErrors[keyof SignTransferPartErrors];
+
+export type SignTransferPartResponses = {
+    /**
+     * 고정 구간의 단기 서명 발급
+     */
+    200: PartTicket;
+};
+
+export type SignTransferPartResponse = SignTransferPartResponses[keyof SignTransferPartResponses];
+
+export type ConfirmTransferPartData = {
+    body: Part;
+    path: {
+        workspaceId: WorkspaceId;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}/parts/confirm';
+};
+
+export type ConfirmTransferPartErrors = {
+    /**
+     * 인증 토큰 누락 또는 만료
+     */
+    401: Error;
+    /**
+     * 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+     */
+    default: Error;
+};
+
+export type ConfirmTransferPartError = ConfirmTransferPartErrors[keyof ConfirmTransferPartErrors];
+
+export type ConfirmTransferPartResponses = {
+    /**
+     * 전송 또는 로컬 저장을 확인한 구간 등록
+     */
+    200: Transfer;
+    /**
+     * 원격 작업 또는 확인 대기. 같은 세션을 다시 조회한다.
+     */
+    202: Transfer;
+};
+
+export type ConfirmTransferPartResponse = ConfirmTransferPartResponses[keyof ConfirmTransferPartResponses];
+
+export type ListTransferPartsData = {
+    body: PartListRequest;
+    path: {
+        workspaceId: WorkspaceId;
+        id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}/parts/list';
+};
+
+export type ListTransferPartsErrors = {
+    /**
+     * 인증 토큰 누락 또는 만료
+     */
+    401: Error;
+    /**
+     * 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+     */
+    default: Error;
+};
+
+export type ListTransferPartsError = ListTransferPartsErrors[keyof ListTransferPartsErrors];
+
+export type ListTransferPartsResponses = {
+    /**
+     * 등록된 구간을 번호순으로 조회
+     */
+    200: PartPage;
+};
+
+export type ListTransferPartsResponse = ListTransferPartsResponses[keyof ListTransferPartsResponses];
+
+export type ChangeTransferData = {
+    body: TransferRevision;
+    path: {
+        workspaceId: WorkspaceId;
+        id: string;
+        action: 'pause' | 'resume' | 'complete' | 'cancel';
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspaceId}/transfers/{id}/{action}';
+};
+
+export type ChangeTransferErrors = {
+    /**
+     * 인증 토큰 누락 또는 만료
+     */
+    401: Error;
+    /**
+     * 오류 코드와 요청 추적 ID. 저장소 원문 오류와 자격 증명은 제외한다.
+     */
+    default: Error;
+};
+
+export type ChangeTransferError = ChangeTransferErrors[keyof ChangeTransferErrors];
+
+export type ChangeTransferResponses = {
+    /**
+     * 변경 번호를 조건으로 세션 상태 변경
+     */
+    200: Transfer;
+    /**
+     * 원격 작업 또는 확인 대기. 같은 세션을 다시 조회한다.
+     */
+    202: Transfer;
+};
+
+export type ChangeTransferResponse = ChangeTransferResponses[keyof ChangeTransferResponses];
