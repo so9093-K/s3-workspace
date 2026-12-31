@@ -2,6 +2,8 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { WorkspaceError, type Part, type PartTicket, type Transfer, type TransferClient, type TransferRequest } from '@s3-workspace/sdk';
 
 export class TransferError extends Error {}
+// 로컬 저장이 끝난 뒤 서버의 완료 여부만 불명확한 경우를 구별한다.
+export class ReceiptError extends TransferError {}
 
 export interface Task {
   client: TransferClient;
@@ -200,6 +202,6 @@ export async function download(task: Task, source: Source, destination: FileSyst
     return await client.changeTransfer(space, session.id, 'complete', session.revision, signal);
   } catch (error) {
     if (error instanceof WorkspaceError && (error.status === 401 || error.kind === 'token')) throw error;
-    throw new TransferError('파일은 저장되었지만 서버에 완료를 기록하지 못했습니다. 전송 상태를 확인하세요.');
+    throw new ReceiptError('파일을 저장했습니다. 서버의 완료 상태를 다시 확인하세요.');
   }
 }

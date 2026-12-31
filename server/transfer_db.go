@@ -22,7 +22,7 @@ CREATE TABLE sessions (
  state TEXT NOT NULL, expires INTEGER NOT NULL, record BLOB NOT NULL,
  UNIQUE(owner,space,request_id)
 );
-CREATE INDEX sessions_by_owner ON sessions(owner,space,target,id);
+CREATE INDEX sessions_by_owner ON sessions(owner,space,target);
 CREATE INDEX sessions_by_state ON sessions(state,expires);
 CREATE TABLE parts (
  session TEXT NOT NULL REFERENCES sessions(id), number INTEGER NOT NULL,

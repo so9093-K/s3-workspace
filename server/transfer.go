@@ -221,11 +221,26 @@ type sessionPage struct {
 }
 
 func (j *journal) list(ctx context.Context, s transferScope, cursor string) (any, problem) {
-	if cursor != "" && (len(cursor) != 36 || uuid.Validate(cursor) != nil) {
-		return nil, invalid
+	// UUID는 생성 순서와 무관하다. 외부에는 UUID만 노출하고 내부에서 삽입 순서를 조회한다.
+	query := "SELECT " + jobColumns + " FROM sessions s WHERE owner=? AND space=? AND target=?"
+	args := []any{s.owner, s.space, s.endpoint.target}
+	if cursor != "" {
+		if len(cursor) != 36 || uuid.Validate(cursor) != nil {
+			return nil, invalid
+		}
+		var before int64
+		err := j.db.QueryRowContext(ctx, "SELECT rowid FROM sessions WHERE id=? AND owner=? AND space=? AND target=?",
+			cursor, s.owner, s.space, s.endpoint.target).Scan(&before)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, invalid
+		}
+		if err != nil {
+			return nil, internal
+		}
+		query += " AND s.rowid < ?"
+		args = append(args, before)
 	}
-	rows, err := j.db.QueryContext(ctx, "SELECT "+jobColumns+` FROM sessions s
- WHERE owner=? AND space=? AND target=? AND id>? ORDER BY id`, s.owner, s.space, s.endpoint.target, cursor)
+	rows, err := j.db.QueryContext(ctx, query+" ORDER BY s.rowid DESC", args...)
 	if err != nil {
 		return nil, internal
 	}

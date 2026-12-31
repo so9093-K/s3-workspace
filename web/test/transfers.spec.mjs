@@ -108,7 +108,7 @@ test('재개 시 같은 크기의 다른 파일을 거절하고 이미 저장한
   expect(resumes).toBe(1);
 });
 
-for (const mode of ['정상', '범위 무시', '저장 실패']) {
+for (const mode of ['정상', '범위 무시', '저장 실패', '완료 응답 유실']) {
   test('다운로드 완료 판정 · ' + mode, async ({ page }) => {
     await page.addInitScript(mode => {
       window.saved = { closed: false, aborted: false, content: '' };
@@ -125,7 +125,8 @@ for (const mode of ['정상', '범위 무시', '저장 실패']) {
         expect(body).toMatchObject({ key: item.key, etag: item.etag, operation: 'download' });
         return reply(session);
       }
-      if (path === id) return reply(session);
+      if (path === id) return reply(mode === '완료 응답 유실' && receipts === 1
+        ? { ...session, confirmedBytes: 4, state: 'completed', revision: 2 } : session);
       if (path === 'sign') return reply({ method: 'GET', expiresAt, url: 'http://127.0.0.1:9000/a?X-Amz-Signature=fixture',
         headers: { Range: 'bytes=0-3', 'If-Match': item.etag } });
       if (path === 'confirm') {
@@ -134,6 +135,7 @@ for (const mode of ['정상', '범위 무시', '저장 실패']) {
         receipts++;
         return reply({ ...session, confirmedBytes: 4 });
       }
+      if (path === 'complete' && mode === '완료 응답 유실') return route.abort();
       if (path === 'complete') return reply({ ...session, confirmedBytes: 4, state: 'completed' });
       throw new Error(path);
     });
@@ -145,10 +147,11 @@ for (const mode of ['정상', '범위 무시', '저장 실패']) {
     });
     await button(page, 'a.txt 상세 열기').click();
     await button(page, '다운로드').click();
-    if (mode === '정상') {
+    if (mode === '정상' || mode === '완료 응답 유실') {
       await expect(page.getByText('다운로드 · 완료')).toBeVisible();
       expect(await page.evaluate(() => window.saved.content)).toBe('abcd');
       expect(receipts).toBe(1);
+      await expect(page.getByRole('alert')).toHaveCount(0);
     } else {
       await expect(page.getByRole('alert')).toBeVisible();
       expect(await page.evaluate(() => window.saved.aborted)).toBe(true);
@@ -216,4 +219,23 @@ test('모바일에서 저장 수단이 없으면 제한 사유를 표시하고 �
   await expect(button(page, '다운로드')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(button(page, 'a.txt 상세 열기')).toBeFocused();
+});
+
+test('다른 탭에서 이미 취소한 전송은 변경 번호 충돌 후 다시 조회한다', async ({ page }) => {
+  let attempts = 0;
+  await setup(page, (route, path) => {
+    if (path === 'list') return route.fulfill({ json: { sessions: [session] } });
+    if (path === 'cancel') {
+      attempts++;
+      return failure(route, 409, 'REVISION_CONFLICT');
+    }
+    if (path === id) return route.fulfill({ json: { ...session, state: 'cancelled', revision: 3 } });
+    throw new Error(path);
+  });
+  await button(page, '전송 목록').click();
+  await button(page, '전송 취소').click();
+  await expect(page.getByText('다운로드 · 취소됨')).toBeVisible();
+  await expect(button(page, '전송 취소')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(attempts).toBe(1);
 });

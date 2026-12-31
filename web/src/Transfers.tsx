@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, ArrowUpDown, FileUp, FolderOpen, Pause, RefreshCw, Replace } from 'lucide-react';
 import { WorkspaceError, type Transfer, type TransferCapabilities, type TransferClient } from '@s3-workspace/sdk';
 import { bytes, message, Panel } from './shared';
-import { canSave, chooseDestination, download, TransferError, upload, type Source, type Task, type Upload } from './transfer';
+import { canSave, chooseDestination, download, ReceiptError, TransferError, upload, type Source, type Task, type Upload } from './transfer';
 import type { Detail } from './useBrowser';
 import './transfers.css';
 
@@ -80,7 +80,7 @@ export function useTransfers({ client, space, prefix, disconnect, refresh, navig
       if (call.signal.aborted) return;
       setCursor(page.nextCursor);
       setItems(old => after ? [...old, ...page.sessions.filter(s => !old.some(o => o.id === s.id))] :
-        page.sessions.sort((a, b) => Date.parse(b.expiresAt) - Date.parse(a.expiresAt)));
+        page.sessions);
     } catch (e) {
       if (call.signal.aborted || authFailure(e)) return;
       setItems([]);
@@ -97,7 +97,7 @@ export function useTransfers({ client, space, prefix, disconnect, refresh, navig
     setNotice('');
   }
 
-  async function execute(work: (task: Task) => Promise<Transfer>, start: string) {
+  async function execute(work: (task: Task) => Promise<Transfer>, start: string, prior?: Transfer) {
     if (operation.current) return;
     listing.current?.abort();
     setLoading(false);
@@ -131,6 +131,8 @@ export function useTransfers({ client, space, prefix, disconnect, refresh, navig
         setCursor(undefined);
         return;
       }
+      // 재개·취소가 거절된 경우에도 호출자가 본 변경 번호를 다시 사용하지 않는다.
+      if (!session && e instanceof WorkspaceError) session = prior;
       if (session) {
         try {
           const current = await client.getTransfer(space, session.id, scope.signal);
@@ -144,6 +146,9 @@ export function useTransfers({ client, space, prefix, disconnect, refresh, navig
             if (updated.state === 'completed' && updated.operation !== 'download') {
               setError('');
               onRefresh.current(parent(updated.key));
+            } else if ((updated.state === 'completed' && e instanceof ReceiptError) ||
+                       (updated.state === 'cancelled' && e instanceof WorkspaceError)) {
+              setError('');
             }
           }
         } catch (issue) {
@@ -181,7 +186,7 @@ export function useTransfers({ client, space, prefix, disconnect, refresh, navig
     if (!caps) return;
     setDraft(undefined);
     setOpen(true);
-    void execute(task => upload(task, input, input.prior?.partSize ?? caps.partSize), '원본 확인 중');
+    void execute(task => upload(task, input, input.prior?.partSize ?? caps.partSize), '원본 확인 중', input.prior);
   }
 
   async function save(source: Source, prior?: Transfer) {
@@ -191,7 +196,7 @@ export function useTransfers({ client, space, prefix, disconnect, refresh, navig
       const destination = await chooseDestination(source.key);
       if (scope.signal.aborted) return;
       setOpen(true);
-      void execute(task => download(task, source, destination, prior), '다운로드 준비 중');
+      void execute(task => download(task, source, destination, prior), '다운로드 준비 중', prior);
     } catch (e) {
       if (!scope.signal.aborted && !(e instanceof DOMException && e.name === 'AbortError')) {
         setError('저장할 위치를 열 수 없습니다.');
@@ -216,7 +221,7 @@ export function useTransfers({ client, space, prefix, disconnect, refresh, navig
       {available(s) && (s.operation === 'download'
         ? canSave() && s.etag && <button onClick={() => void save({ ...s, etag: s.etag! }, s)}>처음부터 다시 받기</button>
         : <button onClick={() => choose({ prefix: parent(s.key), prior: s })}>원본 선택 후 재개</button>)}
-      <button onClick={() => void execute(task => client.changeTransfer(space, s.id, 'cancel', s.revision, task.signal), '취소 중')}>
+      <button onClick={() => void execute(task => client.changeTransfer(space, s.id, 'cancel', s.revision, task.signal), '취소 중', s)}>
         {s.state === 'conflict' ? '남은 구간 정리' : '전송 취소'}
       </button>
     </>;
