@@ -8,5 +8,6 @@
 | [0002](0002-direct-object-transfers.md) | 제안 | 전송 제어와 객체 데이터 경로 분리 |
 | [0003](0003-workspace-api.md) | 제안 | 워크스페이스 API와 S3 연결 분리 |
 | [0004](0004-web-client.md) | 제안 | 웹 탐색기와 TypeScript 클라이언트 분리 |
+| [0005](0005-transfer-sessions.md) | 제안 | 단일 서버의 전송 세션 영속화 |
 
 [설계 위키](../README.md)
